@@ -1,0 +1,14 @@
+@{
+    var statusCode = ViewBag.StatusCode is int code ? code : 500;
+}
+<div class="text-center py-5">
+    <div class="display-1 fw-bold text-primary">@statusCode</div>
+    <h1 class="h3 fw-bold mt-2">
+        @(statusCode == 404 ? "Không tìm thấy trang bạn yêu cầu" : "Đã xảy ra sự cố hệ thống")
+    </h1>
+    <p class="text-muted mb-4">Vui lòng kiểm tra lại đường dẫn hoặc quay về trang chủ để tiếp tục mua sắm tại NovaStore.</p>
+    <div class="d-flex justify-content-center gap-2">
+        <a href="/" class="btn btn-primary">Về trang chủ</a>
+        <a href="/san-pham" class="btn btn-outline-secondary">Xem sản phẩm</a>
+    </div>
+</div>

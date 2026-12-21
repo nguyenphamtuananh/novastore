@@ -1,0 +1,190 @@
+@model MarketingDashboardViewModel
+
+<h1 class="h3 fw-bold mb-4">Email Marketing &amp; Quản lý chiến dịch</h1>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm rounded-4 p-3 d-flex flex-row justify-content-between align-items-center">
+            <div>
+                <div class="fw-bold">MailChimp Marketing API</div>
+                <div class="small text-muted">Đồng bộ Audience &amp; gửi chiến dịch quy mô lớn</div>
+            </div>
+            <span class="badge @(Model.MailChimpConfigured ? "bg-success" : "bg-warning text-dark")">
+                @(Model.MailChimpConfigured ? "Đã cấu hình" : "Chưa cấu hình API Key")
+            </span>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm rounded-4 p-3 d-flex flex-row justify-content-between align-items-center">
+            <div>
+                <div class="fw-bold">Gmail SMTP</div>
+                <div class="small text-muted">Gửi email HTML trực tiếp tới danh sách Subscribers</div>
+            </div>
+            <span class="badge @(Model.SmtpConfigured ? "bg-success" : "bg-warning text-dark")">
+                @(Model.SmtpConfigured ? "Đã cấu hình" : "Chưa cấu hình SMTP")
+            </span>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+            <h2 class="h5 fw-bold mb-3">Gửi chiến dịch email mới</h2>
+            <form asp-action="SendCampaign" method="post">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold d-block">Chọn kênh gửi (chọn trực tiếp, không tự ghi đè)</label>
+                    <div class="d-flex flex-wrap gap-3">
+                        <label class="border rounded-3 px-3 py-2 d-flex align-items-center gap-2">
+                            <input type="radio" asp-for="NewCampaign.Channel" value="@EmailChannel.MailChimp" class="form-check-input m-0" />
+                            <span><strong>MailChimp API</strong></span>
+                        </label>
+                        <label class="border rounded-3 px-3 py-2 d-flex align-items-center gap-2">
+                            <input type="radio" asp-for="NewCampaign.Channel" value="@EmailChannel.Smtp" class="form-check-input m-0" />
+                            <span><strong>Gmail SMTP</strong></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="NewCampaign.Title" class="form-label fw-semibold"></label>
+                        <input asp-for="NewCampaign.Title" class="form-control" placeholder="Khuyến mãi cuối năm" />
+                        <span asp-validation-for="NewCampaign.Title" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="NewCampaign.Subject" class="form-label fw-semibold"></label>
+                        <input asp-for="NewCampaign.Subject" class="form-control" placeholder="Ưu đãi công nghệ đến 16% tại NovaStore" />
+                        <span asp-validation-for="NewCampaign.Subject" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="NewCampaign.PreviewText" class="form-label fw-semibold"></label>
+                        <input asp-for="NewCampaign.PreviewText" class="form-control" placeholder="Xem ngay các mẫu laptop và phụ kiện giảm giá..." />
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="NewCampaign.HtmlContent" class="form-label fw-semibold"></label>
+                        <textarea asp-for="NewCampaign.HtmlContent" rows="6" class="form-control font-monospace small" placeholder="<h2>Ưu đãi đặc biệt từ NovaStore</h2><p>Xem ngay tại <a href=&quot;/san-pham&quot;>cửa hàng NovaStore</a>.</p>"></textarea>
+                        <div class="form-text">Hệ thống sẽ tự động chuẩn hóa các đường dẫn tương đối (ví dụ <code>href="/san-pham"</code>) thành URL tuyệt đối trước khi gửi.</div>
+                        <span asp-validation-for="NewCampaign.HtmlContent" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary mt-3 px-4 fw-semibold">
+                    <i class="bi bi-send me-1"></i>Gửi chiến dịch ngay
+                </button>
+            </form>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4 p-4">
+            <h2 class="h5 fw-bold mb-3">Lịch sử chiến dịch (@Model.Campaigns.Count)</h2>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Chiến dịch</th>
+                            <th>Kênh</th>
+                            <th class="text-center">SL gửi</th>
+                            <th>Kết quả</th>
+                            <th class="text-end">Xem trước</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in Model.Campaigns)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">@c.Title</div>
+                                    <div class="small text-muted">@c.SentAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                                </td>
+                                <td><span class="badge bg-light text-dark border">@c.Channel</span></td>
+                                <td class="text-center">@c.RecipientCount</td>
+                                <td>
+                                    <span class="badge @(c.IsSuccess ? "bg-success" : "bg-danger")">@(c.IsSuccess ? "Thành công" : "Thất bại")</span>
+                                    @if (!string.IsNullOrWhiteSpace(c.StatusNote))
+                                    {
+                                        <div class="small text-muted">@c.StatusNote</div>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#previewModal"
+                                            data-title="@c.Subject"
+                                            data-html="@c.HtmlContent">
+                                        Xem
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                        @if (Model.Campaigns.Count == 0)
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-3">Chưa có chiến dịch nào được gửi.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4 p-4">
+            <h2 class="h5 fw-bold mb-3">Danh sách đăng ký nhận tin (@Model.Subscribers.Count)</h2>
+            <div class="table-responsive" style="max-height: 560px; overflow-y: auto;">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Email</th>
+                            <th>MailChimp</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in Model.Subscribers)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold small">@s.Email</div>
+                                    <div class="small text-muted">@(s.FullName ?? "-") &bull; @s.SubscribedAt.ToLocalTime().ToString("dd/MM/yyyy")</div>
+                                </td>
+                                <td>
+                                    <span class="badge @(s.IsSyncedToMailChimp ? "bg-success" : "bg-secondary")">
+                                        @(s.IsSyncedToMailChimp ? "Đã đồng bộ" : s.MailChimpStatus ?? "Local")
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="previewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="previewModalTitle">Xem trước nội dung email</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="previewModalBody"></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        const modalEl = document.getElementById("previewModal");
+        if (modalEl) {
+            modalEl.addEventListener("show.bs.modal", (event) => {
+                const btn = event.relatedTarget;
+                document.getElementById("previewModalTitle").textContent = btn.getAttribute("data-title") || "Xem trước";
+                document.getElementById("previewModalBody").innerHTML = btn.getAttribute("data-html") || "";
+            });
+        }
+    </script>
+}

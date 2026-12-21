@@ -1,0 +1,63 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: novastore-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${SA_PASSWORD:-NovaStore@2026!}"
+      MSSQL_PID: "Express"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  novastore-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: novastore-web
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      PORT: "8080"
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=NovaStoreDb;User Id=sa;Password=${SA_PASSWORD:-NovaStore@2026!};TrustServerCertificate=True;"
+      Database__AutoMigrateAndSeed: "true"
+      SiteSettings__BaseUrl: "${SITE_BASE_URL:-http://localhost:8080}"
+      SiteSettings__FacebookAppId: "${FACEBOOK_APP_ID:-}"
+      VnPay__TmnCode: "${VNPAY_TMN_CODE:-}"
+      VnPay__HashSecret: "${VNPAY_HASH_SECRET:-}"
+      VnPay__ReturnUrl: "${VNPAY_RETURN_URL:-}"
+      PayPal__ClientId: "${PAYPAL_CLIENT_ID:-}"
+      PayPal__ClientSecret: "${PAYPAL_CLIENT_SECRET:-}"
+      PayPal__Mode: "${PAYPAL_MODE:-Sandbox}"
+      Stripe__PublishableKey: "${STRIPE_PUBLISHABLE_KEY:-}"
+      Stripe__SecretKey: "${STRIPE_SECRET_KEY:-}"
+      MailChimp__ApiKey: "${MAILCHIMP_API_KEY:-}"
+      MailChimp__ServerPrefix: "${MAILCHIMP_SERVER_PREFIX:-}"
+      MailChimp__AudienceId: "${MAILCHIMP_AUDIENCE_ID:-}"
+      Smtp__Host: "${SMTP_HOST:-smtp.gmail.com}"
+      Smtp__Port: "${SMTP_PORT:-587}"
+      Smtp__Username: "${SMTP_USERNAME:-}"
+      Smtp__Password: "${SMTP_PASSWORD:-}"
+      Smtp__FromEmail: "${SMTP_FROM_EMAIL:-}"
+      LiveChat__TawkPropertyId: "${TAWK_PROPERTY_ID:-}"
+      LiveChat__TawkWidgetId: "${TAWK_WIDGET_ID:-}"
+      LiveChat__FacebookPageId: "${FACEBOOK_PAGE_ID:-}"
+      LiveChat__ZaloOaId: "${ZALO_OA_ID:-}"
+      LiveChat__ZaloPhone: "${ZALO_PHONE:-}"
+    volumes:
+      - novastore_uploads:/app/wwwroot/uploads
+
+volumes:
+  sqlserver_data:
+  novastore_uploads:

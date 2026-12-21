@@ -1,0 +1,103 @@
+@model HomeViewModel
+
+<section class="ns-hero p-4 p-md-5 mb-5 shadow-sm">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+            <span class="badge bg-light text-primary fw-semibold mb-3 px-3 py-2 rounded-pill">Cửa hàng công nghệ chính hãng</span>
+            <h1 class="display-5 fw-bold mb-3">Nâng tầm góc làm việc &amp; trải nghiệm gaming tại NovaStore</h1>
+            <p class="lead opacity-75 mb-4">Laptop, bàn phím cơ, chuột gaming, tai nghe chống ồn và màn hình 4K bảo hành chính hãng. Hỗ trợ thanh toán COD, VNPAY, PayPal và Stripe an toàn.</p>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/san-pham" class="btn btn-light btn-lg fw-semibold text-primary px-4">Mua sắm ngay</a>
+                <a href="/lien-he" class="btn btn-outline-light btn-lg px-4">Tư vấn cấu hình</a>
+            </div>
+        </div>
+        <div class="col-lg-5 text-center d-none d-lg-block">
+            <img src="/images/og-default.png" alt="NovaStore Thiết bị và Phụ kiện Công nghệ" class="img-fluid rounded-4 shadow" />
+        </div>
+    </div>
+</section>
+
+<section class="mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h4 fw-bold mb-0">Danh mục nổi bật</h2>
+        <a href="/san-pham" class="text-decoration-none small fw-semibold">Xem tất cả <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="row row-cols-2 row-cols-md-3 row-cols-lg-5 g-3">
+        @foreach (var cat in Model.Categories)
+        {
+            <div class="col">
+                <a href="/danh-muc/@cat.Slug" class="text-decoration-none">
+                    <div class="card h-100 border-0 shadow-sm text-center p-3 rounded-4">
+                        <img src="@(string.IsNullOrWhiteSpace(cat.ImageUrl) ? DomainConstants.PlaceholderImageUrl : cat.ImageUrl)"
+                             alt="Danh mục @cat.Name"
+                             class="rounded-3 mb-2 w-100"
+                             style="aspect-ratio: 16/10; object-fit: cover;"
+                             loading="lazy" />
+                        <h3 class="h6 fw-semibold text-dark mb-0">@cat.Name</h3>
+                    </div>
+                </a>
+            </div>
+        }
+    </div>
+</section>
+
+<section class="mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h4 fw-bold mb-0">Sản phẩm nổi bật</h2>
+        <a href="/san-pham?sort=popular" class="text-decoration-none small fw-semibold">Xem thêm <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
+        @foreach (var product in Model.FeaturedProducts)
+        {
+            <div class="col">
+                @await Html.PartialAsync("_ProductCard", product)
+            </div>
+        }
+    </div>
+</section>
+
+<section class="mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h4 fw-bold mb-0">Ưu đãi giảm giá hấp dẫn</h2>
+        <a href="/san-pham?sort=discount" class="text-decoration-none small fw-semibold">Tất cả khuyến mãi <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
+        @foreach (var product in Model.DiscountedProducts)
+        {
+            <div class="col">
+                @await Html.PartialAsync("_ProductCard", product)
+            </div>
+        }
+    </div>
+</section>
+
+<section class="row g-3 text-center">
+    <div class="col-md-3 col-6">
+        <div class="bg-white border rounded-4 p-3 h-100">
+            <i class="bi bi-shield-check fs-2 text-primary"></i>
+            <h2 class="h6 fw-bold mt-2 mb-1">Chính hãng 100%</h2>
+            <p class="small text-muted mb-0">Bảo hành minh bạch tại hãng</p>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="bg-white border rounded-4 p-3 h-100">
+            <i class="bi bi-truck fs-2 text-primary"></i>
+            <h2 class="h6 fw-bold mt-2 mb-1">Giao hàng toàn quốc</h2>
+            <p class="small text-muted mb-0">Nhanh chóng &amp; đóng gói chống sốc</p>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="bg-white border rounded-4 p-3 h-100">
+            <i class="bi bi-credit-card fs-2 text-primary"></i>
+            <h2 class="h6 fw-bold mt-2 mb-1">Thanh toán đa cổng</h2>
+            <p class="small text-muted mb-0">COD, VNPAY, PayPal &amp; Stripe</p>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="bg-white border rounded-4 p-3 h-100">
+            <i class="bi bi-headset fs-2 text-primary"></i>
+            <h2 class="h6 fw-bold mt-2 mb-1">Hỗ trợ tận tâm</h2>
+            <p class="small text-muted mb-0">Tư vấn cấu hình miễn phí</p>
+        </div>
+    </div>
+</section>

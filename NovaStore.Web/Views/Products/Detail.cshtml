@@ -1,0 +1,149 @@
+@model ProductDetailViewModel
+@{
+    var p = Model.Product;
+    var img = string.IsNullOrWhiteSpace(p.ImageUrl) ? DomainConstants.PlaceholderImageUrl : p.ImageUrl;
+    var encodedShareUrl = Uri.EscapeDataString(Model.ShareUrl);
+    var encodedTitle = Uri.EscapeDataString(p.Name);
+}
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="/">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a href="/san-pham">Sản phẩm</a></li>
+        <li class="breadcrumb-item"><a href="/danh-muc/@p.Category.Slug">@p.Category.Name</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@p.Name</li>
+    </ol>
+</nav>
+
+<div class="card border-0 shadow-sm rounded-4 p-4 mb-5">
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="position-relative rounded-4 overflow-hidden border">
+                <img src="@img"
+                     alt="@p.Name - Hình ảnh chính hãng tại NovaStore"
+                     class="img-fluid w-100"
+                     style="aspect-ratio: 4/3; object-fit: cover;"
+                     onerror="this.onerror=null;this.src='@DomainConstants.PlaceholderImageUrl';" />
+                @if (p.DiscountPercent > 0)
+                {
+                    <span class="ns-discount-badge fs-6 px-3 py-1">-@p.DiscountPercent%</span>
+                }
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-primary-subtle text-primary">@p.Category.Name</span>
+                <span class="badge bg-light text-dark border">@p.Supplier.CompanyName</span>
+                <span class="small text-muted ms-auto"><i class="bi bi-eye me-1"></i>@p.ViewCount lượt xem</span>
+            </div>
+
+            <h1 class="h2 fw-bold mb-3">@p.Name</h1>
+
+            <div class="bg-light rounded-3 p-3 mb-3">
+                <div class="d-flex align-items-baseline gap-3">
+                    <span class="display-6 fw-bold text-danger">@p.FinalPrice.ToString("N0")đ</span>
+                    @if (p.DiscountPercent > 0)
+                    {
+                        <span class="fs-5 text-muted text-decoration-line-through">@p.Price.ToString("N0")đ</span>
+                        <span class="badge bg-danger">Tiết kiệm @((p.Price - p.FinalPrice).ToString("N0"))đ</span>
+                    }
+                </div>
+                <div class="small text-muted mt-1">
+                    Quy cách: @(p.UnitDescription ?? "1 Sản phẩm chính hãng") &bull;
+                    Tình trạng:
+                    @if (p.StockQuantity > 0)
+                    {
+                        <span class="text-success fw-semibold">Còn hàng (@p.StockQuantity sản phẩm)</span>
+                    }
+                    else
+                    {
+                        <span class="text-danger fw-semibold">Tạm hết hàng</span>
+                    }
+                </div>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(p.ShortDescription))
+            {
+                <p class="text-secondary mb-4">@p.ShortDescription</p>
+            }
+
+            <form asp-controller="Cart" asp-action="Add" method="post" class="row g-2 align-items-end mb-4">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="productId" value="@p.Id" />
+                <div class="col-4 col-sm-3">
+                    <label for="qtyInput" class="form-label small fw-semibold mb-1">Số lượng</label>
+                    <input type="number"
+                           id="qtyInput"
+                           name="quantity"
+                           value="1"
+                           min="1"
+                           max="@Math.Max(1, p.StockQuantity)"
+                           class="form-control"
+                           @(p.StockQuantity <= 0 ? "disabled" : "") />
+                </div>
+                <div class="col-8 col-sm-6">
+                    <button type="submit" class="btn btn-primary btn-lg w-100 fw-semibold" @(p.StockQuantity <= 0 ? "disabled" : "")>
+                        <i class="bi bi-cart-plus me-2"></i>@(p.StockQuantity > 0 ? "Thêm vào giỏ hàng" : "Tạm hết hàng")
+                    </button>
+                </div>
+            </form>
+
+            <div class="border-top pt-3">
+                <h2 class="h6 fw-semibold mb-2">Chia sẻ sản phẩm</h2>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <a href="https://www.facebook.com/sharer/sharer.php?u=@encodedShareUrl"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="btn btn-sm text-white fw-semibold"
+                       style="background: #1877f2;">
+                        <i class="bi bi-facebook me-1"></i>Chia sẻ Facebook
+                    </a>
+
+                    <!-- AddToAny BEGIN -->
+                    <div class="a2a_kit a2a_kit_size_32 a2a_default_style" data-a2a-url="@Model.ShareUrl" data-a2a-title="@p.Name">
+                        <a class="a2a_dd" href="https://www.addtoany.com/share"></a>
+                        <a class="a2a_button_facebook"></a>
+                        <a class="a2a_button_x"></a>
+                        <a class="a2a_button_telegram"></a>
+                        <a class="a2a_button_copy_link"></a>
+                    </div>
+                    <!-- AddToAny END -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 p-4 mb-5">
+    <h2 class="h4 fw-bold mb-3">Mô tả chi tiết sản phẩm</h2>
+    <div class="lh-lg">
+        @if (!string.IsNullOrWhiteSpace(p.Description))
+        {
+            @Html.Raw(p.Description)
+        }
+        else
+        {
+            <p>@p.ShortDescription</p>
+        }
+    </div>
+</div>
+
+@if (Model.RelatedProducts.Count > 0)
+{
+    <section>
+        <h2 class="h4 fw-bold mb-3">Sản phẩm liên quan</h2>
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
+            @foreach (var item in Model.RelatedProducts)
+            {
+                <div class="col">
+                    @await Html.PartialAsync("_ProductCard", item)
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@section Scripts {
+    <script async src="https://static.addtoany.com/menu/page.js"></script>
+}

@@ -1,0 +1,89 @@
+@model AdminDashboardViewModel
+
+<h1 class="h3 fw-bold mb-4">Tổng quan hệ thống NovaStore</h1>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm rounded-4 p-3">
+            <div class="small text-muted">Doanh thu đã ghi nhận</div>
+            <div class="fs-4 fw-bold text-primary">@Model.TotalRevenue.ToString("N0")đ</div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm rounded-4 p-3">
+            <div class="small text-muted">Tổng đơn hàng / Chờ xử lý</div>
+            <div class="fs-4 fw-bold">@Model.TotalOrders <span class="fs-6 text-warning">(@Model.PendingOrders chờ)</span></div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm rounded-4 p-3">
+            <div class="small text-muted">Sản phẩm / Danh mục</div>
+            <div class="fs-4 fw-bold">@Model.TotalProducts <span class="fs-6 text-muted">/ @Model.TotalCategories</span></div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm rounded-4 p-3">
+            <div class="small text-muted">Khách hàng / Subscribers</div>
+            <div class="fs-4 fw-bold">@Model.TotalCustomers <span class="fs-6 text-success">/ @Model.TotalSubscribers</span></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4 p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h6 fw-bold mb-0">Đơn hàng mới nhất</h2>
+                <a href="/Admin/Orders" class="small text-decoration-none">Xem tất cả</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Mã đơn</th>
+                            <th>Người nhận</th>
+                            <th>Thanh toán</th>
+                            <th class="text-end">Tổng</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var o in Model.RecentOrders)
+                        {
+                            <tr>
+                                <td><a href="/Admin/Orders/Detail/@o.Id" class="fw-semibold">@o.OrderCode</a></td>
+                                <td>@o.ReceiverName</td>
+                                <td><span class="badge bg-light text-dark border">@o.PaymentMethod</span> <span class="badge bg-secondary">@o.PaymentStatus</span></td>
+                                <td class="text-end fw-semibold">@o.TotalAmount.ToString("N0")đ</td>
+                            </tr>
+                        }
+                        @if (Model.RecentOrders.Count == 0)
+                        {
+                            <tr><td colspan="4" class="text-center text-muted py-3">Chưa có đơn hàng nào.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4 p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h6 fw-bold mb-0">Sản phẩm sắp hết hàng (&le; 10)</h2>
+                <a href="/Admin/Products" class="small text-decoration-none">Quản lý kho</a>
+            </div>
+            <ul class="list-group list-group-flush">
+                @foreach (var p in Model.LowStockProducts)
+                {
+                    <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                        <div>
+                            <a href="/Admin/Products/Edit/@p.Id" class="fw-semibold text-dark text-decoration-none small">@p.Name</a>
+                            <div class="small text-muted">@p.Category.Name</div>
+                        </div>
+                        <span class="badge @(p.StockQuantity <= 5 ? "bg-danger" : "bg-warning text-dark")">Còn @p.StockQuantity</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>

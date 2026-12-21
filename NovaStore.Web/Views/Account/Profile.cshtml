@@ -1,0 +1,60 @@
+@model ProfileViewModel
+
+<h1 class="h2 fw-bold mb-4">Hồ sơ cá nhân</h1>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 p-4 text-center">
+            <img src="@(string.IsNullOrWhiteSpace(Model.AvatarUrl) ? DomainConstants.PlaceholderImageUrl : Model.AvatarUrl)"
+                 alt="Ảnh đại diện @Model.FullName"
+                 class="rounded-circle mx-auto mb-3 border"
+                 style="width: 120px; height: 120px; object-fit: cover;" />
+            <h2 class="h5 fw-bold mb-1">@Model.FullName</h2>
+            <p class="small text-muted mb-1">@@@Model.Username</p>
+            <p class="small text-muted mb-3">@Model.Email</p>
+            <a href="/don-hang-cua-toi" class="btn btn-outline-primary btn-sm">Xem đơn hàng của tôi</a>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4 p-4">
+            <h2 class="h5 fw-bold mb-3">Cập nhật thông tin</h2>
+            <form asp-controller="Account" asp-action="Profile" method="post" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="FullName" class="form-label fw-semibold"></label>
+                        <input asp-for="FullName" class="form-control" />
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Phone" class="form-label fw-semibold"></label>
+                        <input asp-for="Phone" class="form-control" />
+                        <span asp-validation-for="Phone" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="DateOfBirth" class="form-label fw-semibold"></label>
+                        <input asp-for="DateOfBirth" type="date" class="form-control" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold" for="avatarFile">Ảnh đại diện (.jpg/.png/.webp, &le; 2MB)</label>
+                        <input type="file" name="avatarFile" id="avatarFile" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Address" class="form-label fw-semibold"></label>
+                        <input asp-for="Address" class="form-control" />
+                        <span asp-validation-for="Address" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary mt-4 px-4 fw-semibold">Lưu thay đổi</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

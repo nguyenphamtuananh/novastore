@@ -1,0 +1,43 @@
+@model LoginViewModel
+
+<div class="row justify-content-center py-4">
+    <div class="col-md-6 col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4 p-4">
+            <h1 class="h3 fw-bold text-center mb-1">Đăng nhập NovaStore</h1>
+            <p class="text-muted text-center small mb-4">Sử dụng tài khoản thành viên hoặc quản trị viên để tiếp tục.</p>
+
+            <form asp-controller="Account" asp-action="Login" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="ReturnUrl" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
+
+                <div class="mb-3">
+                    <label asp-for="UsernameOrEmail" class="form-label fw-semibold"></label>
+                    <input asp-for="UsernameOrEmail" class="form-control" autocomplete="username" />
+                    <span asp-validation-for="UsernameOrEmail" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Password" class="form-label fw-semibold"></label>
+                    <input asp-for="Password" class="form-control" autocomplete="current-password" />
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
+
+                <div class="form-check mb-3">
+                    <input asp-for="RememberMe" class="form-check-input" />
+                    <label asp-for="RememberMe" class="form-check-label small"></label>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 btn-lg fw-semibold">Đăng nhập</button>
+            </form>
+
+            <div class="text-center small mt-3">
+                Chưa có tài khoản? <a href="/dang-ky" class="fw-semibold text-decoration-none">Đăng ký ngay</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

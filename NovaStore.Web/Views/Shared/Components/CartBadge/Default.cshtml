@@ -1,0 +1,9 @@
+@model int
+<a href="/gio-hang" class="btn btn-outline-dark btn-sm position-relative" aria-label="Giỏ hàng">
+    <i class="bi bi-cart3"></i>
+    <span class="ms-1 d-none d-md-inline">Giỏ hàng</span>
+    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+        @Model
+        <span class="visually-hidden">sản phẩm trong giỏ</span>
+    </span>
+</a>

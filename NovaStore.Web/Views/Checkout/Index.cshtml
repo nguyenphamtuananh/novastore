@@ -1,0 +1,285 @@
+@model CheckoutViewModel
+@using System.Text.Json
+@{
+    var cart = ViewBag.Cart as CartSummaryDto ?? new CartSummaryDto();
+    var gateways = ViewBag.Gateways as PaymentGatewayAvailabilityDto ?? new PaymentGatewayAvailabilityDto();
+    var accountInfoJson = JsonSerializer.Serialize(ViewBag.AccountInfo ?? new { fullName = "", phone = "", address = "" });
+    var usdApprox = Math.Max(0.01m, Math.Round(cart.TotalAmount / Math.Max(1m, gateways.PayPalUsdExchangeRate), 2));
+}
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="/">Trang chủ</a></li>
+        <li class="breadcrumb-item"><a href="/gio-hang">Giỏ hàng</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Thanh toán</li>
+    </ol>
+</nav>
+
+<h1 class="h2 fw-bold mb-4">Thanh toán đơn hàng</h1>
+
+<form id="checkoutForm" asp-controller="Checkout" asp-action="PlaceOrder" method="post">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h5 fw-bold mb-0">Thông tin giao hàng</h2>
+                    <div class="form-check">
+                        <input asp-for="UseAccountInfo" class="form-check-input" id="useAccountInfoChk" />
+                        <label asp-for="UseAccountInfo" class="form-check-label small fw-semibold" for="useAccountInfoChk">
+                            Dùng thông tin tài khoản đang đăng nhập
+                        </label>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="ReceiverName" class="form-label fw-semibold"></label>
+                        <input asp-for="ReceiverName" class="form-control" id="receiverNameInput" placeholder="Nguyễn Văn A" />
+                        <span asp-validation-for="ReceiverName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="ReceiverPhone" class="form-label fw-semibold"></label>
+                        <input asp-for="ReceiverPhone" class="form-control" id="receiverPhoneInput" placeholder="09xxxxxxxx" />
+                        <span asp-validation-for="ReceiverPhone" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="ShippingAddress" class="form-label fw-semibold"></label>
+                        <input asp-for="ShippingAddress" class="form-control" id="shippingAddressInput" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/TP" />
+                        <span asp-validation-for="ShippingAddress" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Note" class="form-label fw-semibold"></label>
+                        <textarea asp-for="Note" class="form-control" id="noteInput" rows="2" placeholder="Ghi chú giao hàng (không bắt buộc)"></textarea>
+                        <span asp-validation-for="Note" class="text-danger small"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm rounded-4 p-4">
+                <h2 class="h5 fw-bold mb-3">Phương thức thanh toán</h2>
+
+                <div class="d-flex flex-column gap-3">
+                    <!-- 1. COD -->
+                    <label class="border rounded-3 p-3 d-flex align-items-start gap-3 cursor-pointer">
+                        <input type="radio" asp-for="PaymentMethod" value="@PaymentMethod.Cod" class="form-check-input mt-1" checked />
+                        <div class="flex-grow-1">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="fw-bold"><i class="bi bi-cash-coin text-success me-2"></i>Thanh toán khi nhận hàng (COD)</span>
+                                <span class="badge bg-success-subtle text-success">Sẵn sàng</span>
+                            </div>
+                            <div class="small text-muted">Thanh toán trực tiếp cho nhân viên giao hàng sau khi kiểm tra sản phẩm.</div>
+                        </div>
+                    </label>
+
+                    <!-- 2. VNPAY -->
+                    <label class="border rounded-3 p-3 d-flex align-items-start gap-3 cursor-pointer @(gateways.VnPayConfigured ? "" : "bg-light")">
+                        <input type="radio" asp-for="PaymentMethod" value="@PaymentMethod.VnPay" class="form-check-input mt-1" />
+                        <div class="flex-grow-1">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="fw-bold"><i class="bi bi-qr-code text-primary me-2"></i>VNPAY Sandbox</span>
+                                @if (gateways.VnPayConfigured)
+                                {
+                                    <span class="badge bg-primary-subtle text-primary">Đã cấu hình</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border">Chưa cấu hình khóa Sandbox</span>
+                                }
+                            </div>
+                            <div class="small text-muted">Thanh toán qua QR, thẻ ATM nội địa hoặc ví VNPAY (HMAC-SHA512).</div>
+                        </div>
+                    </label>
+
+                    <!-- 3. PayPal -->
+                    <label class="border rounded-3 p-3 d-flex align-items-start gap-3 cursor-pointer @(gateways.PayPalConfigured ? "" : "bg-light")">
+                        <input type="radio" asp-for="PaymentMethod" value="@PaymentMethod.PayPal" class="form-check-input mt-1" />
+                        <div class="flex-grow-1">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="fw-bold"><i class="bi bi-paypal text-info me-2"></i>PayPal REST v2 Orders API</span>
+                                @if (gateways.PayPalConfigured)
+                                {
+                                    <span class="badge bg-info-subtle text-info-emphasis">Đã cấu hình (~$@usdApprox USD)</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border">Chưa cấu hình khóa Sandbox</span>
+                                }
+                            </div>
+                            <div class="small text-muted">Thanh toán quốc tế bằng tài khoản PayPal hoặc thẻ tín dụng.</div>
+                        </div>
+                    </label>
+
+                    <!-- 4. Stripe -->
+                    <label class="border rounded-3 p-3 d-flex align-items-start gap-3 cursor-pointer @(gateways.StripeConfigured ? "" : "bg-light")">
+                        <input type="radio" asp-for="PaymentMethod" value="@PaymentMethod.Stripe" class="form-check-input mt-1" />
+                        <div class="flex-grow-1">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="fw-bold"><i class="bi bi-credit-card-2-front text-dark me-2"></i>Stripe Checkout</span>
+                                @if (gateways.StripeConfigured)
+                                {
+                                    <span class="badge bg-dark-subtle text-dark">Đã cấu hình</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border">Chưa cấu hình khóa Sandbox</span>
+                                }
+                            </div>
+                            <div class="small text-muted">Thanh toán bảo mật bằng Visa / Mastercard qua Stripe Checkout Session.</div>
+                        </div>
+                    </label>
+                </div>
+
+                @if (gateways.PayPalConfigured)
+                {
+                    <div id="paypalButtonWrapper" class="mt-4 d-none">
+                        <div class="alert alert-info small mb-2">Nhấn nút PayPal bên dưới để thanh toán trực tuyến an toàn.</div>
+                        <div id="paypal-button-container"></div>
+                        <div id="paypalError" class="text-danger small mt-2"></div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4 p-4 sticky-lg-top" style="top: 84px;">
+                <h2 class="h5 fw-bold mb-3">Đơn hàng của bạn (@cart.TotalQuantity món)</h2>
+                <ul class="list-group list-group-flush mb-3">
+                    @foreach (var item in cart.Items)
+                    {
+                        <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <img src="@item.ImageUrl" alt="@item.ProductName" class="rounded border" style="width: 48px; height: 38px; object-fit: cover;" />
+                                <div>
+                                    <div class="small fw-semibold">@item.ProductName</div>
+                                    <div class="small text-muted">SL: @item.Quantity &times; @item.UnitPrice.ToString("N0")đ</div>
+                                </div>
+                            </div>
+                            <span class="small fw-bold">@item.LineTotal.ToString("N0")đ</span>
+                        </li>
+                    }
+                </ul>
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Phí vận chuyển</span>
+                    <span class="text-success fw-semibold">Miễn phí</span>
+                </div>
+                <hr />
+                <div class="d-flex justify-content-between align-items-baseline mb-4">
+                    <span class="fw-bold">Tổng cộng</span>
+                    <span class="fs-4 fw-bold text-danger">@cart.TotalAmount.ToString("N0")đ</span>
+                </div>
+
+                <button type="submit" id="placeOrderBtn" class="btn btn-primary btn-lg w-100 fw-semibold">
+                    <i class="bi bi-lock-fill me-2"></i>Xác nhận đặt hàng
+                </button>
+            </div>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const accountInfo = @Html.Raw(accountInfoJson);
+            const chk = document.getElementById("useAccountInfoChk");
+            const nameInput = document.getElementById("receiverNameInput");
+            const phoneInput = document.getElementById("receiverPhoneInput");
+            const addrInput = document.getElementById("shippingAddressInput");
+            const placeOrderBtn = document.getElementById("placeOrderBtn");
+            const paypalWrapper = document.getElementById("paypalButtonWrapper");
+
+            function syncAccountInfo() {
+                if (!chk) return;
+                if (chk.checked) {
+                    if (accountInfo.fullName) nameInput.value = accountInfo.fullName;
+                    if (accountInfo.phone) phoneInput.value = accountInfo.phone;
+                    if (accountInfo.address) addrInput.value = accountInfo.address;
+                    // Use readOnly instead of disabled so values are ALWAYS posted & validated cleanly
+                    nameInput.readOnly = Boolean(accountInfo.fullName);
+                    phoneInput.readOnly = Boolean(accountInfo.phone);
+                    addrInput.readOnly = Boolean(accountInfo.address);
+                } else {
+                    nameInput.readOnly = false;
+                    phoneInput.readOnly = false;
+                    addrInput.readOnly = false;
+                }
+                if (window.jQuery && window.jQuery.validator) {
+                    window.jQuery("#checkoutForm").valid();
+                }
+            }
+
+            if (chk) {
+                chk.addEventListener("change", syncAccountInfo);
+                syncAccountInfo();
+            }
+
+            function syncPaymentUi() {
+                const selected = document.querySelector("input[name='PaymentMethod']:checked");
+                const isPayPal = selected && selected.value === "PayPal";
+                if (paypalWrapper) {
+                    paypalWrapper.classList.toggle("d-none", !isPayPal);
+                }
+                if (placeOrderBtn && paypalWrapper) {
+                    placeOrderBtn.classList.toggle("d-none", isPayPal);
+                }
+            }
+
+            document.querySelectorAll("input[name='PaymentMethod']").forEach(r => {
+                r.addEventListener("change", syncPaymentUi);
+            });
+            syncPaymentUi();
+        })();
+    </script>
+
+    @if (gateways.PayPalConfigured)
+    {
+        <script src="https://www.paypal.com/sdk/js?client-id=@gateways.PayPalClientId&currency=USD"></script>
+        <script>
+            if (window.paypal) {
+                const token = document.querySelector("input[name='__RequestVerificationToken']").value;
+                const errBox = document.getElementById("paypalError");
+
+                paypal.Buttons({
+                    createOrder: async () => {
+                        errBox.textContent = "";
+                        const res = await fetch("/payment/paypal/create-order", {
+                            method: "POST",
+                            headers: { "RequestVerificationToken": token }
+                        });
+                        const data = await res.json();
+                        if (!res.ok || !data.isSuccess) {
+                            errBox.textContent = data.message || "Không thể khởi tạo đơn PayPal.";
+                            throw new Error(data.message || "Create order failed");
+                        }
+                        return data.orderId;
+                    },
+                    onApprove: async (data) => {
+                        const res = await fetch("/payment/paypal/capture-order", {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json",
+                                "RequestVerificationToken": token
+                            },
+                            body: JSON.stringify({
+                                orderId: data.orderID,
+                                receiverName: document.getElementById("receiverNameInput").value,
+                                receiverPhone: document.getElementById("receiverPhoneInput").value,
+                                shippingAddress: document.getElementById("shippingAddressInput").value,
+                                note: document.getElementById("noteInput").value
+                            })
+                        });
+                        const result = await res.json();
+                        if (res.ok && result.isSuccess && result.redirectUrl) {
+                            window.location.href = result.redirectUrl;
+                        } else {
+                            errBox.textContent = result.message || "Xác nhận thanh toán PayPal thất bại.";
+                        }
+                    }
+                }).render("#paypal-button-container");
+            }
+        </script>
+    }
+}

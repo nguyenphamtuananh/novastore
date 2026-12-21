@@ -1,0 +1,97 @@
+@model ProductListViewModel
+@{
+    var pageHeading = Model.CurrentCategory?.Name
+        ?? (!string.IsNullOrWhiteSpace(Model.SearchQuery) ? $"Kết quả tìm kiếm: \"{Model.SearchQuery}\"" : "Tất cả sản phẩm công nghệ");
+    var basePath = Model.CurrentCategory is not null ? $"/danh-muc/{Model.CurrentCategory.Slug}" : "/san-pham";
+}
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="/">Trang chủ</a></li>
+        @if (Model.CurrentCategory is not null)
+        {
+            <li class="breadcrumb-item"><a href="/san-pham">Sản phẩm</a></li>
+            <li class="breadcrumb-item active" aria-current="page">@Model.CurrentCategory.Name</li>
+        }
+        else
+        {
+            <li class="breadcrumb-item active" aria-current="page">Sản phẩm</li>
+        }
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <aside class="col-lg-3">
+        <div class="card border-0 shadow-sm rounded-4 p-3 mb-3">
+            <h2 class="h6 fw-bold mb-3">Danh mục sản phẩm</h2>
+            <div class="list-group list-group-flush">
+                <a href="/san-pham" class="list-group-item list-group-item-action border-0 rounded-2 @(Model.CurrentCategory is null ? "active" : "")">
+                    Tất cả danh mục
+                </a>
+                @foreach (var cat in Model.Categories)
+                {
+                    <a href="/danh-muc/@cat.Slug" class="list-group-item list-group-item-action border-0 rounded-2 @(Model.CurrentCategory?.Id == cat.Id ? "active" : "")">
+                        @cat.Name
+                    </a>
+                }
+            </div>
+        </div>
+    </aside>
+
+    <div class="col-lg-9">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+            <div>
+                <h1 class="h3 fw-bold mb-1">@pageHeading</h1>
+                <p class="small text-muted mb-0">Tìm thấy @Model.TotalItems sản phẩm phù hợp</p>
+            </div>
+            <form method="get" action="@basePath" class="d-flex gap-2">
+                @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
+                {
+                    <input type="hidden" name="q" value="@Model.SearchQuery" />
+                }
+                <select name="sort" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Sắp xếp sản phẩm">
+                    <option value="" selected="@(string.IsNullOrEmpty(Model.SortBy))">Mới nhất</option>
+                    <option value="popular" selected="@(Model.SortBy == "popular")">Xem nhiều nhất</option>
+                    <option value="discount" selected="@(Model.SortBy == "discount")">Giảm giá sâu</option>
+                    <option value="price_asc" selected="@(Model.SortBy == "price_asc")">Giá tăng dần</option>
+                    <option value="price_desc" selected="@(Model.SortBy == "price_desc")">Giá giảm dần</option>
+                </select>
+            </form>
+        </div>
+
+        @if (Model.Products.Count == 0)
+        {
+            <div class="bg-white border rounded-4 p-5 text-center">
+                <i class="bi bi-search fs-1 text-muted"></i>
+                <h2 class="h5 fw-bold mt-3">Không tìm thấy sản phẩm nào</h2>
+                <p class="text-muted">Vui lòng thử từ khóa khác hoặc xem toàn bộ danh mục sản phẩm của NovaStore.</p>
+                <a href="/san-pham" class="btn btn-primary">Xem tất cả sản phẩm</a>
+            </div>
+        }
+        else
+        {
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-4">
+                @foreach (var product in Model.Products)
+                {
+                    <div class="col">
+                        @await Html.PartialAsync("_ProductCard", product)
+                    </div>
+                }
+            </div>
+
+            @if (Model.TotalPages > 1)
+            {
+                <nav class="mt-4" aria-label="Phân trang sản phẩm">
+                    <ul class="pagination justify-content-center">
+                        @for (var i = 1; i <= Model.TotalPages; i++)
+                        {
+                            <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                                <a class="page-link" href="@($"{basePath}?q={Uri.EscapeDataString(Model.SearchQuery ?? "")}&sort={Model.SortBy}&page={i}")">@i</a>
+                            </li>
+                        }
+                    </ul>
+                </nav>
+            }
+        }
+    </div>
+</div>

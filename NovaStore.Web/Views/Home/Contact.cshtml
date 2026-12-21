@@ -1,0 +1,38 @@
+@model SiteSettingsOptions
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="/">Trang chủ</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Liên hệ</li>
+    </ol>
+</nav>
+
+<h1 class="h2 fw-bold mb-4">Liên hệ NovaStore</h1>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+            <h2 class="h5 fw-bold mb-3">Thông tin cửa hàng</h2>
+            <p class="mb-3"><i class="bi bi-building text-primary me-2"></i><strong>Đơn vị:</strong> @Model.SiteName</p>
+            <p class="mb-3"><i class="bi bi-geo-alt-fill text-primary me-2"></i><strong>Địa chỉ:</strong> @Model.Address</p>
+            <p class="mb-3"><i class="bi bi-telephone-fill text-primary me-2"></i><strong>Hotline:</strong> @Model.ContactPhone</p>
+            <p class="mb-3"><i class="bi bi-envelope-fill text-primary me-2"></i><strong>Email:</strong> <a href="mailto:@Model.ContactEmail">@Model.ContactEmail</a></p>
+            <p class="mb-0"><i class="bi bi-clock-fill text-primary me-2"></i><strong>Giờ mở cửa:</strong> 08:30 – 21:00 (Thứ 2 – Chủ nhật)</p>
+            <hr class="my-4" />
+            <h2 class="h6 fw-bold mb-2">Cam kết phục vụ</h2>
+            <p class="small text-muted mb-0">Đội ngũ kỹ thuật viên sẵn sàng hỗ trợ kiểm tra phần cứng, tư vấn build góc làm việc, cài đặt phần mềm và bảo hành chính hãng nhanh chóng.</p>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
+            <h2 class="h5 fw-bold mb-3 px-2 pt-1">Bản đồ chỉ đường (Google Maps)</h2>
+            <div class="ratio ratio-16x9 rounded-3 overflow-hidden">
+                <iframe src="@Model.GoogleMapsEmbedUrl"
+                        title="Google Maps chỉ đường đến cửa hàng NovaStore"
+                        loading="lazy"
+                        referrerpolicy="no-referrer-when-downgrade"
+                        allowfullscreen></iframe>
+            </div>
+        </div>
+    </div>
+</div>

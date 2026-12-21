@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+**/.git/
+**/.gitignore
+**/*.user
+**/*.suo
+.env
+appsettings.Production.json
+**/wwwroot/uploads/*
+DEPLOYMENT.md
+README.md

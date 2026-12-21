@@ -1,0 +1,66 @@
+@model List<Product>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <h1 class="h3 fw-bold mb-0">Quản lý sản phẩm</h1>
+    <a href="/Admin/Products/Create" class="btn btn-primary fw-semibold"><i class="bi bi-plus-lg me-1"></i>Thêm sản phẩm</a>
+</div>
+
+<form method="get" class="mb-3" style="max-width: 420px;">
+    <div class="input-group">
+        <input type="text" name="q" value="@ViewBag.Query" class="form-control" placeholder="Tìm theo tên hoặc slug..." />
+        <button type="submit" class="btn btn-outline-primary">Tìm</button>
+    </div>
+</form>
+
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Sản phẩm</th>
+                    <th>Danh mục</th>
+                    <th class="text-end">Giá bán</th>
+                    <th class="text-center">Tồn kho</th>
+                    <th class="text-center">Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in Model)
+                {
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <img src="@(string.IsNullOrWhiteSpace(p.ImageUrl) ? DomainConstants.PlaceholderImageUrl : p.ImageUrl)" alt="@p.Name" class="rounded border" style="width: 56px; height: 42px; object-fit: cover;" />
+                                <div>
+                                    <div class="fw-semibold">@p.Name</div>
+                                    <div class="small text-muted">/san-pham/@p.Slug</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>@p.Category.Name</td>
+                        <td class="text-end">
+                            <div class="fw-bold text-danger">@p.FinalPrice.ToString("N0")đ</div>
+                            @if (p.DiscountPercent > 0)
+                            {
+                                <div class="small text-muted">-@p.DiscountPercent%</div>
+                            }
+                        </td>
+                        <td class="text-center">@p.StockQuantity</td>
+                        <td class="text-center">
+                            <span class="badge @(p.IsActive ? "bg-success" : "bg-secondary")">@(p.IsActive ? "Đang bán" : "Đang ẩn")</span>
+                        </td>
+                        <td class="text-end">
+                            <a href="/Admin/Products/Edit/@p.Id" class="btn btn-sm btn-outline-primary">Sửa</a>
+                            <form asp-action="ToggleActive" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@p.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-secondary">@(p.IsActive ? "Ẩn" : "Hiện")</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

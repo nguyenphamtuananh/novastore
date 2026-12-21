@@ -1,0 +1,30 @@
+# .NET Build outputs
+bin/
+obj/
+publish/
+out/
+
+# Visual Studio / IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+*.cache
+
+# Secrets & local overrides
+.env
+appsettings.Production.json
+appsettings.Local.json
+secrets.json
+
+# User uploaded runtime files
+NovaStore.Web/wwwroot/uploads/*
+!NovaStore.Web/wwwroot/uploads/.gitkeep
+
+# Logs & OS
+*.log
+logs/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,12 @@
+@model List<Category>
+<li class="nav-item dropdown">
+    <a class="nav-link dropdown-toggle fw-medium" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+        Danh mục
+    </a>
+    <ul class="dropdown-menu shadow-sm">
+        @foreach (var cat in Model)
+        {
+            <li><a class="dropdown-item" href="/danh-muc/@cat.Slug">@cat.Name</a></li>
+        }
+    </ul>
+</li>

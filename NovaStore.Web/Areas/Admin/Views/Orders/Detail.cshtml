@@ -1,0 +1,82 @@
+@model Order
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 fw-bold mb-0">Đơn hàng @Model.OrderCode</h1>
+    <a href="/Admin/Orders" class="btn btn-outline-secondary btn-sm">Quay lại</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+            <h2 class="h6 fw-bold mb-3">Danh sách sản phẩm</h2>
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Sản phẩm</th>
+                        <th class="text-center">SL</th>
+                        <th class="text-end">Đơn giá</th>
+                        <th class="text-end">Thành tiền</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.OrderItems)
+                    {
+                        <tr>
+                            <td>@item.ProductNameSnapshot</td>
+                            <td class="text-center">@item.Quantity</td>
+                            <td class="text-end">@item.UnitPrice.ToString("N0")đ</td>
+                            <td class="text-end fw-semibold">@((item.UnitPrice * item.Quantity).ToString("N0"))đ</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th colspan="3" class="text-end">Tổng cộng</th>
+                        <th class="text-end text-danger fs-5">@Model.TotalAmount.ToString("N0")đ</th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4 p-4">
+            <h2 class="h6 fw-bold mb-3">Thông tin giao hàng</h2>
+            <p class="mb-1"><strong>Người nhận:</strong> @Model.ReceiverName</p>
+            <p class="mb-1"><strong>Số điện thoại:</strong> @Model.ReceiverPhone</p>
+            <p class="mb-1"><strong>Địa chỉ:</strong> @Model.ShippingAddress</p>
+            <p class="mb-0"><strong>Ghi chú:</strong> @(Model.Note ?? "(Không có)")</p>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 p-4">
+            <h2 class="h6 fw-bold mb-3">Cập nhật trạng thái</h2>
+            <form asp-action="UpdateStatus" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="OrderId" value="@Model.Id" />
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Trạng thái đơn hàng</label>
+                    <select name="OrderStatus" class="form-select">
+                        @foreach (OrderStatusCode st in Enum.GetValues<OrderStatusCode>())
+                        {
+                            <option value="@st" selected="@(Model.OrderStatus == st)">@st</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Trạng thái thanh toán</label>
+                    <select name="PaymentStatus" class="form-select">
+                        @foreach (PaymentStatus ps in Enum.GetValues<PaymentStatus>())
+                        {
+                            <option value="@ps" selected="@(Model.PaymentStatus == ps)">@ps</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Mã giao dịch (TransactionId)</label>
+                    <input type="text" name="TransactionId" value="@Model.TransactionId" class="form-control" maxlength="150" />
+                </div>
+                <button type="submit" class="btn btn-primary w-100 fw-semibold">Lưu cập nhật</button>
+            </form>
+        </div>
+    </div>
+</div>

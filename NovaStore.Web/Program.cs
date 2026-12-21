@@ -1,0 +1,162 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Localization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using NovaStore.Application.Options;
+using NovaStore.Domain.Entities;
+using NovaStore.Infrastructure;
+using NovaStore.Infrastructure.Persistence;
+using NovaStore.Web.Middleware;
+using NovaStore.Web.Services;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Support dynamic PORT binding for Render / Railway / container hosts
+var portEnv = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(portEnv) && int.TryParse(portEnv, out var port))
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
+
+// Structured logging
+builder.Logging.ClearProviders();
+if (builder.Environment.IsProduction())
+{
+    builder.Logging.AddJsonConsole(options =>
+    {
+        options.IncludeScopes = true;
+        options.TimestampFormat = "yyyy-MM-ddTHH:mm:ssZ ";
+    });
+}
+else
+{
+    builder.Logging.AddSimpleConsole(options =>
+    {
+        options.SingleLine = true;
+        options.TimestampFormat = "HH:mm:ss ";
+    });
+}
+
+// Infrastructure (EF Core, Options, IHttpClientFactory, Services)
+builder.Services.AddInfrastructure(builder.Configuration);
+
+// Web services
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ISessionCartService, SessionCartService>();
+
+// MVC
+builder.Services.AddControllersWithViews();
+
+// Session (for shopping cart & temporary checkout context)
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddSession(options =>
+{
+    options.Cookie.Name = ".NovaStore.Session";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    options.IdleTimeout = TimeSpan.FromHours(2);
+});
+
+// Cookie Authentication (strict security settings)
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = ".NovaStore.Auth";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.SlidingExpiration = true;
+        options.ExpireTimeSpan = TimeSpan.FromDays(7);
+        options.LoginPath = "/dang-nhap";
+        options.LogoutPath = "/dang-xuat";
+        options.AccessDeniedPath = "/khong-co-quyen";
+    });
+
+builder.Services.AddAuthorization();
+
+// Forwarded headers (Reverse Proxy / HTTPS termination on Render, Railway, Azure, IIS)
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+// Health checks (/health)
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database");
+
+var app = builder.Build();
+
+// Auto-migrate & Seed (controlled by Database:AutoMigrateAndSeed)
+using (var scope = app.Services.CreateScope())
+{
+    var dbOptions = scope.ServiceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value;
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    if (dbOptions.AutoMigrateAndSeed)
+    {
+        try
+        {
+            var db = scope.ServiceProvider.GetRequiredService<NovaStoreDbContext>();
+            var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>();
+            if (db.Database.IsSqlite())
+            {
+                await db.Database.EnsureCreatedAsync();
+            }
+            else
+            {
+                await db.Database.MigrateAsync();
+            }
+            await DbSeeder.SeedAsync(db, hasher, logger);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Database auto-migration/seeding failed on startup. Check DefaultConnection and SQL Server availability.");
+        }
+    }
+}
+
+app.UseForwardedHeaders();
+app.UseMiddleware<GlobalExceptionMiddleware>();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
+app.UseStatusCodePagesWithReExecute("/Error/{0}");
+
+// Ensure Vietnamese culture defaults for formatting while keeping invariant parsing where needed
+var viCulture = new CultureInfo("vi-VN");
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture(viCulture),
+    SupportedCultures = [viCulture],
+    SupportedUICultures = [viCulture]
+});
+
+app.UseStaticFiles();
+app.UseRouting();
+
+app.UseSession();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapHealthChecks("/health");
+
+// Admin Area routes
+app.MapControllerRoute(
+    name: "areas",
+    pattern: "{area:exists}/{controller=Dashboard}/{action=Index}/{id?}");
+
+// Default MVC route
+app.MapControllerRoute(
+    name: "default",
+    pattern: "{controller=Home}/{action=Index}/{id?}");
+
+app.Run();

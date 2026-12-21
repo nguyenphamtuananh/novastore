@@ -1,0 +1,100 @@
+@model ProductFormViewModel
+@{
+    var isEdit = Model.Id > 0;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 fw-bold mb-0">@(isEdit ? "Chỉnh sửa sản phẩm" : "Thêm sản phẩm mới")</h1>
+    <a href="/Admin/Products" class="btn btn-outline-secondary btn-sm">Quay lại danh sách</a>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 p-4">
+    <form asp-action="@(isEdit ? "Edit" : "Create")" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+        <input type="hidden" asp-for="ImageUrl" />
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
+
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label asp-for="Name" class="form-label fw-semibold"></label>
+                <input asp-for="Name" class="form-control" />
+                <span asp-validation-for="Name" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Slug" class="form-label fw-semibold"></label>
+                <input asp-for="Slug" class="form-control" placeholder="tu-dong-tao-tu-ten-san-pham" />
+            </div>
+            <div class="col-md-6">
+                <label asp-for="CategoryId" class="form-label fw-semibold"></label>
+                <select asp-for="CategoryId" asp-items="ViewBag.Categories" class="form-select"></select>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="SupplierId" class="form-label fw-semibold"></label>
+                <select asp-for="SupplierId" asp-items="ViewBag.Suppliers" class="form-select"></select>
+            </div>
+            <div class="col-md-3">
+                <label asp-for="Price" class="form-label fw-semibold"></label>
+                <input asp-for="Price" type="number" class="form-control" />
+                <span asp-validation-for="Price" class="text-danger small"></span>
+            </div>
+            <div class="col-md-3">
+                <label asp-for="DiscountPercent" class="form-label fw-semibold"></label>
+                <input asp-for="DiscountPercent" type="number" min="0" max="90" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label asp-for="StockQuantity" class="form-label fw-semibold"></label>
+                <input asp-for="StockQuantity" type="number" min="0" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label asp-for="UnitDescription" class="form-label fw-semibold"></label>
+                <input asp-for="UnitDescription" class="form-control" placeholder="1 Chiếc (BH 24T)" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold" for="imageFile">Tải ảnh sản phẩm (.jpg, .png, .webp &le; 2MB)</label>
+                <input type="file" name="imageFile" id="imageFile" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
+            </div>
+            <div class="col-md-6 d-flex align-items-end">
+                @if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
+                {
+                    <img src="@Model.ImageUrl" alt="Xem trước ảnh" class="rounded border" style="height: 60px; object-fit: cover;" />
+                }
+            </div>
+            <div class="col-12">
+                <label asp-for="ShortDescription" class="form-label fw-semibold"></label>
+                <textarea asp-for="ShortDescription" rows="2" class="form-control" maxlength="300"></textarea>
+            </div>
+            <div class="col-12">
+                <label asp-for="Description" class="form-label fw-semibold"></label>
+                <textarea asp-for="Description" rows="5" class="form-control"></textarea>
+            </div>
+
+            <div class="col-12"><hr /><h2 class="h6 fw-bold mb-0">Tối ưu SEO On-page</h2></div>
+            <div class="col-md-6">
+                <label asp-for="MetaTitle" class="form-label fw-semibold"></label>
+                <input asp-for="MetaTitle" class="form-control" maxlength="70" />
+            </div>
+            <div class="col-md-6">
+                <label asp-for="MetaDescription" class="form-label fw-semibold"></label>
+                <textarea asp-for="MetaDescription" rows="2" class="form-control" maxlength="160"></textarea>
+            </div>
+
+            <div class="col-12">
+                <div class="form-check">
+                    <input asp-for="IsActive" class="form-check-input" />
+                    <label asp-for="IsActive" class="form-check-label fw-semibold"></label>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-4">
+            <button type="submit" class="btn btn-primary px-4 fw-semibold">
+                <i class="bi bi-save me-1"></i>@(isEdit ? "Cập nhật sản phẩm" : "Tạo sản phẩm")
+            </button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
