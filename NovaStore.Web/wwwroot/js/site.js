@@ -46,6 +46,65 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // Modern Quantity Stepper on Product Detail page
+  document.querySelectorAll("[data-qty-stepper]").forEach((stepper) => {
+    const input = stepper.querySelector("input[type='number']");
+    const minus = stepper.querySelector("[data-qty-minus]");
+    const plus = stepper.querySelector("[data-qty-plus]");
+    if (!input) return;
+
+    const min = parseInt(input.getAttribute("min") || "1", 10);
+    const max = parseInt(input.getAttribute("max") || "999", 10);
+
+    if (minus) {
+      minus.addEventListener("click", () => {
+        const val = parseInt(input.value || "1", 10);
+        input.value = String(Math.max(min, val - 1));
+      });
+    }
+    if (plus) {
+      plus.addEventListener("click", () => {
+        const val = parseInt(input.value || "1", 10);
+        input.value = String(Math.min(max, val + 1));
+      });
+    }
+  });
+
+  // Interactive Category Tabs on Home Page
+  const tabButtons = document.querySelectorAll("[data-explore-tab]");
+  const productItems = document.querySelectorAll("[data-explore-item]");
+  const moreLink = document.getElementById("exploreMoreLink");
+
+  if (tabButtons.length > 0 && productItems.length > 0) {
+    const applyFilter = (slug) => {
+      let shown = 0;
+      productItems.forEach((el) => {
+        const cat = el.getAttribute("data-category");
+        const match = slug === "all" || cat === slug;
+        if (match && shown < 8) {
+          el.classList.remove("d-none");
+          shown++;
+        } else {
+          el.classList.add("d-none");
+        }
+      });
+
+      if (moreLink) {
+        moreLink.href = slug === "all" ? "/san-pham" : `/danh-muc/${slug}`;
+      }
+    };
+
+    tabButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        tabButtons.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        applyFilter(btn.getAttribute("data-explore-tab") || "all");
+      });
+    });
+
+    applyFilter("all");
+  }
+
   // Fallback Demo Chat widget toggle (shown only when Tawk.to is unconfigured)
   const demoToggle = document.getElementById("demoChatToggle");
   const demoBox = document.getElementById("demoChatBox");

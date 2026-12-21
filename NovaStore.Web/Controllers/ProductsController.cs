@@ -18,15 +18,17 @@ public class ProductsController(
     public async Task<IActionResult> Index(
         [FromQuery] string? q,
         [FromQuery] string? sort,
+        [FromQuery] decimal? minPrice,
+        [FromQuery] decimal? maxPrice,
         [FromQuery] int page = 1,
         CancellationToken ct = default)
     {
-        var model = await productService.GetCatalogAsync(null, q, sort, page, 12, ct);
+        var model = await productService.GetCatalogAsync(null, q, sort, page, 12, minPrice, maxPrice, ct);
         ViewData["Seo"] = WebRequestHelper.BuildSeo(
             Request,
             _site,
             string.IsNullOrWhiteSpace(q) ? "Tất cả sản phẩm công nghệ chính hãng" : $"Tìm kiếm sản phẩm: {q}",
-            "Khám phá trọn bộ laptop, bàn phím cơ, chuột gaming, tai nghe chống ồn và màn hình máy tính chính hãng giá tốt tại NovaStore. Đổi trả dễ dàng và giao hàng toàn quốc.",
+            "Khám phá trọn bộ laptop, bàn phím cơ, chuột gaming, tai nghe chống ồn, màn hình 4K và phụ kiện công nghệ chính hãng giá tốt tại NovaStore. Đổi trả dễ dàng toàn quốc.",
             canonicalPath: "/san-pham");
 
         return View(model);
@@ -37,10 +39,12 @@ public class ProductsController(
         string slug,
         [FromQuery] string? q,
         [FromQuery] string? sort,
+        [FromQuery] decimal? minPrice,
+        [FromQuery] decimal? maxPrice,
         [FromQuery] int page = 1,
         CancellationToken ct = default)
     {
-        var model = await productService.GetCatalogAsync(slug, q, sort, page, 12, ct);
+        var model = await productService.GetCatalogAsync(slug, q, sort, page, 12, minPrice, maxPrice, ct);
         if (model.CurrentCategory is null)
             return NotFound();
 

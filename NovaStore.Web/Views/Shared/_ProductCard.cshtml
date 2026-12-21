@@ -2,12 +2,13 @@
 @{
     var img = string.IsNullOrWhiteSpace(Model.ImageUrl) ? DomainConstants.PlaceholderImageUrl : Model.ImageUrl;
     var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+    var savings = Model.Price - Model.FinalPrice;
 }
-<div class="ns-product-card h-100 d-flex flex-column">
-    <div class="position-relative">
+<article class="ns-product-card">
+    <div class="ns-product-media">
         <a href="/san-pham/@Model.Slug" class="d-block">
             <img src="@img"
-                 alt="@Model.Name - @Model.Category?.Name chính hãng"
+                 alt="@Model.Name - @(Model.Category?.Name ?? "Công nghệ") chính hãng"
                  class="ns-product-img"
                  loading="lazy"
                  onerror="this.onerror=null;this.src='@DomainConstants.PlaceholderImageUrl';" />
@@ -16,34 +17,63 @@
         {
             <span class="ns-discount-badge">-@Model.DiscountPercent%</span>
         }
+        @if (Model.StockQuantity <= 0)
+        {
+            <span class="ns-stock-badge text-danger">Hết hàng</span>
+        }
+        else if (Model.StockQuantity <= 8)
+        {
+            <span class="ns-stock-badge text-warning-emphasis">Sắp hết (@Model.StockQuantity)</span>
+        }
+        else
+        {
+            <span class="ns-stock-badge text-success"><i class="bi bi-check-circle-fill me-1"></i>Còn hàng</span>
+        }
     </div>
+
     <div class="p-3 d-flex flex-column flex-grow-1">
-        <div class="small text-muted mb-1">@(Model.Category?.Name ?? "Công nghệ")</div>
-        <h3 class="h6 fw-semibold mb-2">
+        <div class="d-flex justify-content-between align-items-center small text-muted mb-1">
+            <span class="text-truncate">@(Model.Category?.Name ?? "Công nghệ")</span>
+            <span class="text-nowrap ms-2"><i class="bi bi-eye me-1"></i>@Model.ViewCount</span>
+        </div>
+
+        <h3 class="h6 fw-bold mb-1 ns-product-title">
             <a href="/san-pham/@Model.Slug" class="text-dark text-decoration-none">@Model.Name</a>
         </h3>
-        <div class="mt-auto">
-            <div class="d-flex align-items-baseline gap-2 mb-3">
+
+        @if (!string.IsNullOrWhiteSpace(Model.ShortDescription))
+        {
+            <p class="ns-product-snippet mb-2">@Model.ShortDescription</p>
+        }
+
+        <div class="mt-auto pt-2 border-top border-light-subtle">
+            <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
                 <span class="ns-price-now">@Model.FinalPrice.ToString("N0")đ</span>
                 @if (Model.DiscountPercent > 0)
                 {
                     <span class="ns-price-old">@Model.Price.ToString("N0")đ</span>
                 }
             </div>
+            @if (savings > 0)
+            {
+                <div class="small text-success fw-semibold mb-2">
+                    <i class="bi bi-tag-fill me-1"></i>Tiết kiệm @savings.ToString("N0")đ
+                </div>
+            }
             <div class="d-flex gap-2">
                 <form asp-controller="Cart" asp-action="Add" method="post" class="flex-grow-1 m-0">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="productId" value="@Model.Id" />
                     <input type="hidden" name="quantity" value="1" />
                     <input type="hidden" name="returnUrl" value="@returnUrl" />
-                    <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold" @(Model.StockQuantity <= 0 ? "disabled" : "")>
+                    <button type="submit" class="btn btn-primary btn-sm w-100 rounded-3 fw-semibold" @(Model.StockQuantity <= 0 ? "disabled" : "")>
                         <i class="bi bi-cart-plus me-1"></i>@(Model.StockQuantity > 0 ? "MUA SL=1" : "HẾT HÀNG")
                     </button>
                 </form>
-                <a href="/san-pham/@Model.Slug" class="btn btn-outline-secondary btn-sm" title="Xem chi tiết @Model.Name">
+                <a href="/san-pham/@Model.Slug" class="btn btn-outline-secondary btn-sm rounded-3" title="Xem chi tiết @Model.Name" aria-label="Xem chi tiết @Model.Name">
                     <i class="bi bi-eye"></i>
                 </a>
             </div>
         </div>
     </div>
-</div>
+</article>

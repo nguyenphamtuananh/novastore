@@ -44,7 +44,15 @@ public class ProductService(NovaStoreDbContext db) : IProductService
         var categories = await db.Categories
             .AsNoTracking()
             .OrderBy(c => c.DisplayOrder)
+            .ThenBy(c => c.Name)
             .ToListAsync(ct);
+
+        var categoryCounts = await db.Products
+            .AsNoTracking()
+            .Where(p => p.IsActive)
+            .GroupBy(p => p.CategoryId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
 
         var activeQuery = db.Products
             .AsNoTracking()
@@ -65,15 +73,22 @@ public class ProductService(NovaStoreDbContext db) : IProductService
 
         var newest = await activeQuery
             .OrderByDescending(p => p.CreatedAt)
+            .ThenByDescending(p => p.Id)
             .Take(4)
+            .ToListAsync(ct);
+
+        var explore = await activeQuery
+            .OrderByDescending(p => p.ViewCount)
             .ToListAsync(ct);
 
         return new HomeViewModel
         {
             Categories = categories,
+            CategoryProductCounts = categoryCounts,
             FeaturedProducts = featured,
             DiscountedProducts = discounted,
-            NewestProducts = newest
+            NewestProducts = newest,
+            ExploreProducts = explore
         };
     }
 
@@ -83,6 +98,8 @@ public class ProductService(NovaStoreDbContext db) : IProductService
         string? sortBy,
         int page = 1,
         int pageSize = 12,
+        decimal? minPrice = null,
+        decimal? maxPrice = null,
         CancellationToken ct = default)
     {
         page = Math.Max(1, page);
@@ -91,7 +108,15 @@ public class ProductService(NovaStoreDbContext db) : IProductService
         var categories = await db.Categories
             .AsNoTracking()
             .OrderBy(c => c.DisplayOrder)
+            .ThenBy(c => c.Name)
             .ToListAsync(ct);
+
+        var categoryCounts = await db.Products
+            .AsNoTracking()
+            .Where(p => p.IsActive)
+            .GroupBy(p => p.CategoryId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
 
         Category? currentCategory = null;
         var productsQuery = db.Products
@@ -123,6 +148,18 @@ public class ProductService(NovaStoreDbContext db) : IProductService
                 p.Supplier.CompanyName.Contains(term));
         }
 
+        if (minPrice.HasValue && minPrice.Value > 0)
+        {
+            var minVal = (double)minPrice.Value;
+            productsQuery = productsQuery.Where(p => (double)(p.Price * (100 - p.DiscountPercent) / 100m) >= minVal);
+        }
+
+        if (maxPrice.HasValue && maxPrice.Value > 0)
+        {
+            var maxVal = (double)maxPrice.Value;
+            productsQuery = productsQuery.Where(p => (double)(p.Price * (100 - p.DiscountPercent) / 100m) <= maxVal);
+        }
+
         productsQuery = sortBy switch
         {
             "price_asc" => productsQuery.OrderBy(p => (double)(p.Price * (100 - p.DiscountPercent) / 100m)),
@@ -145,9 +182,12 @@ public class ProductService(NovaStoreDbContext db) : IProductService
         {
             Products = products,
             Categories = categories,
+            CategoryProductCounts = categoryCounts,
             CurrentCategory = currentCategory,
             SearchQuery = query,
             SortBy = sortBy,
+            MinPrice = minPrice,
+            MaxPrice = maxPrice,
             CurrentPage = page,
             TotalPages = totalPages,
             TotalItems = totalItems

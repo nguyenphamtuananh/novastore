@@ -3,14 +3,28 @@
     var pageHeading = Model.CurrentCategory?.Name
         ?? (!string.IsNullOrWhiteSpace(Model.SearchQuery) ? $"Kết quả tìm kiếm: \"{Model.SearchQuery}\"" : "Tất cả sản phẩm công nghệ");
     var basePath = Model.CurrentCategory is not null ? $"/danh-muc/{Model.CurrentCategory.Slug}" : "/san-pham";
+
+    string BuildFilterUrl(decimal? minP, decimal? maxP, int page = 1, string? sort = null)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(Model.SearchQuery)) parts.Add($"q={Uri.EscapeDataString(Model.SearchQuery)}");
+        var s = sort ?? Model.SortBy;
+        if (!string.IsNullOrWhiteSpace(s)) parts.Add($"sort={Uri.EscapeDataString(s)}");
+        if (minP.HasValue) parts.Add($"minPrice={minP.Value:0}");
+        if (maxP.HasValue) parts.Add($"maxPrice={maxP.Value:0}");
+        if (page > 1) parts.Add($"page={page}");
+        return parts.Count > 0 ? $"{basePath}?{string.Join("&", parts)}" : basePath;
+    }
+
+    var totalAllProducts = Model.CategoryProductCounts.Values.Sum();
 }
 
 <nav aria-label="breadcrumb" class="mb-3">
-    <ol class="breadcrumb small">
-        <li class="breadcrumb-item"><a href="/">Trang chủ</a></li>
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="/" class="text-decoration-none">Trang chủ</a></li>
         @if (Model.CurrentCategory is not null)
         {
-            <li class="breadcrumb-item"><a href="/san-pham">Sản phẩm</a></li>
+            <li class="breadcrumb-item"><a href="/san-pham" class="text-decoration-none">Sản phẩm</a></li>
             <li class="breadcrumb-item active" aria-current="page">@Model.CurrentCategory.Name</li>
         }
         else
@@ -22,50 +36,100 @@
 
 <div class="row g-4">
     <aside class="col-lg-3">
-        <div class="card border-0 shadow-sm rounded-4 p-3 mb-3">
-            <h2 class="h6 fw-bold mb-3">Danh mục sản phẩm</h2>
-            <div class="list-group list-group-flush">
-                <a href="/san-pham" class="list-group-item list-group-item-action border-0 rounded-2 @(Model.CurrentCategory is null ? "active" : "")">
-                    Tất cả danh mục
-                </a>
-                @foreach (var cat in Model.Categories)
-                {
-                    <a href="/danh-muc/@cat.Slug" class="list-group-item list-group-item-action border-0 rounded-2 @(Model.CurrentCategory?.Id == cat.Id ? "active" : "")">
-                        @cat.Name
+        <div class="sticky-lg-top" style="top: 132px;">
+            <div class="card border-0 shadow-sm rounded-4 p-3 mb-3">
+                <h2 class="h6 fw-bold mb-2 px-1"><i class="bi bi-grid-3x3-gap me-2 text-primary"></i>Danh mục</h2>
+                <div class="list-group list-group-flush">
+                    <a href="/san-pham" class="list-group-item list-group-item-action border-0 rounded-3 d-flex justify-content-between align-items-center py-2 @(Model.CurrentCategory is null ? "active" : "")">
+                        <span>Tất cả sản phẩm</span>
+                        <span class="badge @(Model.CurrentCategory is null ? "bg-light text-primary" : "bg-light text-dark") rounded-pill">@totalAllProducts</span>
                     </a>
-                }
+                    @foreach (var cat in Model.Categories)
+                    {
+                        var count = Model.CategoryProductCounts.TryGetValue(cat.Id, out var c) ? c : 0;
+                        var active = Model.CurrentCategory?.Id == cat.Id;
+                        <a href="/danh-muc/@cat.Slug" class="list-group-item list-group-item-action border-0 rounded-3 d-flex justify-content-between align-items-center py-2 @(active ? "active" : "")">
+                            <span class="text-truncate">@cat.Name</span>
+                            <span class="badge @(active ? "bg-light text-primary" : "bg-light text-dark") rounded-pill ms-1">@count</span>
+                        </a>
+                    }
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm rounded-4 p-3">
+                <h2 class="h6 fw-bold mb-2 px-1"><i class="bi bi-funnel me-2 text-primary"></i>Lọc theo mức giá</h2>
+                <div class="d-flex flex-column gap-1">
+                    <a href="@BuildFilterUrl(null, null)" class="ns-price-chip @(!Model.MinPrice.HasValue && !Model.MaxPrice.HasValue ? "active" : "")">Tất cả mức giá</a>
+                    <a href="@BuildFilterUrl(null, 3000000)" class="ns-price-chip @(!Model.MinPrice.HasValue && Model.MaxPrice == 3000000 ? "active" : "")">Dưới 3 triệu</a>
+                    <a href="@BuildFilterUrl(3000000, 10000000)" class="ns-price-chip @(Model.MinPrice == 3000000 && Model.MaxPrice == 10000000 ? "active" : "")">Từ 3 – 10 triệu</a>
+                    <a href="@BuildFilterUrl(10000000, 25000000)" class="ns-price-chip @(Model.MinPrice == 10000000 && Model.MaxPrice == 25000000 ? "active" : "")">Từ 10 – 25 triệu</a>
+                    <a href="@BuildFilterUrl(25000000, null)" class="ns-price-chip @(Model.MinPrice == 25000000 && !Model.MaxPrice.HasValue ? "active" : "")">Trên 25 triệu</a>
+                </div>
             </div>
         </div>
     </aside>
 
     <div class="col-lg-9">
-        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-            <div>
-                <h1 class="h3 fw-bold mb-1">@pageHeading</h1>
-                <p class="small text-muted mb-0">Tìm thấy @Model.TotalItems sản phẩm phù hợp</p>
+        <div class="bg-white border rounded-4 p-3 p-md-4 mb-4 shadow-sm">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                <div>
+                    <h1 class="h3 fw-bold mb-1">@pageHeading</h1>
+                    @if (!string.IsNullOrWhiteSpace(Model.CurrentCategory?.Description))
+                    {
+                        <p class="small text-muted mb-1">@Model.CurrentCategory.Description</p>
+                    }
+                    <div class="small text-muted">Hiển thị <strong class="text-dark">@Model.Products.Count</strong> / @Model.TotalItems sản phẩm phù hợp</div>
+                </div>
+                <form method="get" action="@basePath" class="d-flex align-items-center gap-2">
+                    @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
+                    {
+                        <input type="hidden" name="q" value="@Model.SearchQuery" />
+                    }
+                    @if (Model.MinPrice.HasValue)
+                    {
+                        <input type="hidden" name="minPrice" value="@Model.MinPrice.Value.ToString("0")" />
+                    }
+                    @if (Model.MaxPrice.HasValue)
+                    {
+                        <input type="hidden" name="maxPrice" value="@Model.MaxPrice.Value.ToString("0")" />
+                    }
+                    <label for="sortSelect" class="small text-muted text-nowrap d-none d-sm-inline">Sắp xếp:</label>
+                    <select id="sortSelect" name="sort" class="form-select form-select-sm rounded-pill px-3" onchange="this.form.submit()" aria-label="Sắp xếp sản phẩm">
+                        <option value="" selected="@(string.IsNullOrEmpty(Model.SortBy))">Mới nhất</option>
+                        <option value="popular" selected="@(Model.SortBy == "popular")">Xem nhiều nhất</option>
+                        <option value="discount" selected="@(Model.SortBy == "discount")">Giảm giá sâu</option>
+                        <option value="price_asc" selected="@(Model.SortBy == "price_asc")">Giá tăng dần</option>
+                        <option value="price_desc" selected="@(Model.SortBy == "price_desc")">Giá giảm dần</option>
+                    </select>
+                </form>
             </div>
-            <form method="get" action="@basePath" class="d-flex gap-2">
-                @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
-                {
-                    <input type="hidden" name="q" value="@Model.SearchQuery" />
-                }
-                <select name="sort" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Sắp xếp sản phẩm">
-                    <option value="" selected="@(string.IsNullOrEmpty(Model.SortBy))">Mới nhất</option>
-                    <option value="popular" selected="@(Model.SortBy == "popular")">Xem nhiều nhất</option>
-                    <option value="discount" selected="@(Model.SortBy == "discount")">Giảm giá sâu</option>
-                    <option value="price_asc" selected="@(Model.SortBy == "price_asc")">Giá tăng dần</option>
-                    <option value="price_desc" selected="@(Model.SortBy == "price_desc")">Giá giảm dần</option>
-                </select>
-            </form>
+
+            @if (Model.MinPrice.HasValue || Model.MaxPrice.HasValue || !string.IsNullOrWhiteSpace(Model.SearchQuery))
+            {
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3 border-top">
+                    <span class="small text-muted">Đang lọc:</span>
+                    @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
+                    {
+                        <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-1">Từ khóa: @Model.SearchQuery</span>
+                    }
+                    @if (Model.MinPrice.HasValue || Model.MaxPrice.HasValue)
+                    {
+                        <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-1">
+                            Giá: @(Model.MinPrice.HasValue ? $"{Model.MinPrice.Value:N0}đ" : "0đ") – @(Model.MaxPrice.HasValue ? $"{Model.MaxPrice.Value:N0}đ" : "Trở lên")
+                        </span>
+                    }
+                    <a href="@basePath" class="small text-danger text-decoration-none fw-semibold ms-1"><i class="bi bi-x-circle me-1"></i>Xóa bộ lọc</a>
+                </div>
+            }
         </div>
 
         @if (Model.Products.Count == 0)
         {
-            <div class="bg-white border rounded-4 p-5 text-center">
+            <div class="bg-white border rounded-4 p-5 text-center shadow-sm">
                 <i class="bi bi-search fs-1 text-muted"></i>
-                <h2 class="h5 fw-bold mt-3">Không tìm thấy sản phẩm nào</h2>
-                <p class="text-muted">Vui lòng thử từ khóa khác hoặc xem toàn bộ danh mục sản phẩm của NovaStore.</p>
-                <a href="/san-pham" class="btn btn-primary">Xem tất cả sản phẩm</a>
+                <h2 class="h5 fw-bold mt-3">Không tìm thấy sản phẩm phù hợp</h2>
+                <p class="text-muted">Vui lòng nới lỏng bộ lọc giá hoặc xem toàn bộ danh mục của NovaStore.</p>
+                <a href="/san-pham" class="btn btn-primary rounded-pill px-4">Xem tất cả sản phẩm</a>
             </div>
         }
         else
@@ -86,7 +150,7 @@
                         @for (var i = 1; i <= Model.TotalPages; i++)
                         {
                             <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
-                                <a class="page-link" href="@($"{basePath}?q={Uri.EscapeDataString(Model.SearchQuery ?? "")}&sort={Model.SortBy}&page={i}")">@i</a>
+                                <a class="page-link" href="@BuildFilterUrl(Model.MinPrice, Model.MaxPrice, i)">@i</a>
                             </li>
                         }
                     </ul>

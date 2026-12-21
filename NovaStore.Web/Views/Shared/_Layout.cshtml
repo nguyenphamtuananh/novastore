@@ -1,12 +1,15 @@
 @inject Microsoft.Extensions.Options.IOptions<SiteSettingsOptions> SiteOptions
+@inject NovaStore.Application.Interfaces.ICategoryService CategoryService
 @{
     var site = SiteOptions.Value;
     var seo = ViewData["Seo"] as SeoMetadata;
     var pageTitle = seo?.Title ?? $"{site.SiteName} - Cửa hàng Thiết bị & Phụ kiện Công nghệ chính hãng";
-    var pageDesc = seo?.Description ?? "NovaStore cung cấp laptop, bàn phím cơ, chuột gaming, tai nghe và màn hình chính hãng giá tốt, bảo hành uy tín, giao hàng nhanh toàn quốc.";
+    var pageDesc = seo?.Description ?? "NovaStore cung cấp laptop, bàn phím cơ, chuột gaming, tai nghe, màn hình 4K và phụ kiện công nghệ chính hãng giá tốt, bảo hành uy tín toàn quốc.";
     var canonical = seo?.CanonicalUrl ?? $"{Context.Request.Scheme}://{Context.Request.Host}{Context.Request.Path}";
     var ogImage = seo?.OgImageUrl ?? $"{Context.Request.Scheme}://{Context.Request.Host}{site.DefaultOgImage}";
     var ogType = seo?.OgType ?? "website";
+    var navCategories = await CategoryService.GetAllAsync();
+    var currentPath = Context.Request.Path.Value ?? "/";
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -56,46 +59,63 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
-    <header class="ns-navbar sticky-top shadow-sm">
+    <!-- Announcement Topbar -->
+    <div class="ns-topbar py-1 d-none d-md-block">
+        <div class="container d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-3">
+                <span><i class="bi bi-truck me-1 text-primary"></i>Miễn phí giao hàng toàn quốc</span>
+                <span><i class="bi bi-shield-check me-1 text-success"></i>Cam kết 100% chính hãng</span>
+                <span><i class="bi bi-arrow-counterclockwise me-1 text-info"></i>Đổi trả dễ dàng 15 ngày</span>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <a href="/don-hang-cua-toi"><i class="bi bi-box-seam me-1"></i>Tra cứu đơn hàng</a>
+                <a href="/lien-he"><i class="bi bi-telephone me-1"></i>Hotline: @site.ContactPhone</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Sticky Navbar -->
+    <header class="ns-navbar sticky-top">
         <nav class="navbar navbar-expand-lg container py-2">
-            <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-dark" href="/">
+            <a class="navbar-brand d-flex align-items-center gap-2 fw-extrabold text-dark me-lg-4" href="/">
                 <span class="ns-brand-mark">N</span>
-                <span>NovaStore</span>
+                <span class="fs-5 fw-bold" style="letter-spacing: -0.02em;">Nova<span class="text-primary">Store</span></span>
             </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Mở menu">
+
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Mở menu">
                 <span class="navbar-toggler-icon"></span>
             </button>
-            <div class="collapse navbar-collapse" id="mainNav">
-                <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3">
-                    <li class="nav-item">
-                        <a class="nav-link fw-medium" href="/">Trang chủ</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link fw-medium" href="/san-pham">Sản phẩm</a>
-                    </li>
-                    @await Component.InvokeAsync("CategoryNav")
-                    <li class="nav-item">
-                        <a class="nav-link fw-medium" href="/lien-he">Liên hệ</a>
-                    </li>
-                </ul>
 
-                <form class="d-flex me-lg-3 my-2 my-lg-0" action="/san-pham" method="get" role="search">
-                    <div class="input-group input-group-sm">
-                        <input type="search" name="q" class="form-control" placeholder="Tìm laptop, chuột, tai nghe..." aria-label="Tìm kiếm sản phẩm" value="@Context.Request.Query["q"]" />
-                        <button class="btn btn-primary" type="submit" aria-label="Tìm kiếm"><i class="bi bi-search"></i></button>
+            <div class="collapse navbar-collapse gap-lg-3" id="mainNav">
+                <form class="ns-search-form my-2 my-lg-0 me-lg-auto" action="/san-pham" method="get" role="search">
+                    <div class="input-group">
+                        <input type="search" name="q" class="form-control ns-search-input" placeholder="Bạn đang tìm laptop, bàn phím cơ, tai nghe..." aria-label="Tìm kiếm sản phẩm" value="@Context.Request.Query["q"]" />
+                        <button class="btn btn-primary ns-search-btn" type="submit" aria-label="Tìm kiếm"><i class="bi bi-search"></i></button>
                     </div>
                 </form>
 
-                <div class="d-flex align-items-center gap-2">
+                <ul class="navbar-nav align-items-lg-center gap-lg-1 mb-2 mb-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link fw-semibold px-2 @(currentPath == "/" ? "text-primary" : "")" href="/">Trang chủ</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link fw-semibold px-2 @(currentPath.StartsWith("/san-pham") ? "text-primary" : "")" href="/san-pham">Sản phẩm</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link fw-semibold px-2 @(currentPath == "/lien-he" ? "text-primary" : "")" href="/lien-he">Liên hệ</a>
+                    </li>
+                </ul>
+
+                <div class="d-flex align-items-center gap-2 mt-2 mt-lg-0">
                     @await Component.InvokeAsync("CartBadge")
 
                     @if (User.Identity?.IsAuthenticated == true)
                     {
                         <div class="dropdown">
-                            <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                            <button class="btn btn-outline-secondary btn-sm rounded-pill px-3 dropdown-toggle" type="button" data-bs-toggle="dropdown">
                                 <i class="bi bi-person-circle me-1"></i>@User.Identity.Name
                             </button>
-                            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                            <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-3 mt-2">
                                 @if (User.IsInRole(DomainConstants.Roles.Admin))
                                 {
                                     <li><a class="dropdown-item fw-semibold text-primary" href="/Admin"><i class="bi bi-speedometer2 me-2"></i>Trang quản trị</a></li>
@@ -115,25 +135,51 @@
                     }
                     else
                     {
-                        <a href="/dang-nhap" class="btn btn-outline-primary btn-sm">Đăng nhập</a>
-                        <a href="/dang-ky" class="btn btn-primary btn-sm">Đăng ký</a>
+                        <a href="/dang-nhap" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold">Đăng nhập</a>
+                        <a href="/dang-ky" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold">Đăng ký</a>
                     }
                 </div>
             </div>
         </nav>
+
+        <!-- Quick Category Navigation Strip -->
+        <div class="ns-cat-strip">
+            <div class="container">
+                <div class="ns-cat-pills">
+                    <a href="/san-pham" class="ns-cat-pill @(currentPath == "/san-pham" ? "active" : "")">
+                        <i class="bi bi-grid me-1"></i>Tất cả
+                    </a>
+                    @foreach (var cat in navCategories)
+                    {
+                        var icon = cat.Slug switch
+                        {
+                            "laptop" => "bi-laptop",
+                            "ban-phim-co" => "bi-keyboard",
+                            "chuot-gaming" => "bi-mouse3",
+                            "tai-nghe" => "bi-headphones",
+                            "man-hinh" => "bi-display",
+                            _ => "bi-usb-drive"
+                        };
+                        <a href="/danh-muc/@cat.Slug" class="ns-cat-pill @(currentPath.Equals($"/danh-muc/{cat.Slug}", StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+                            <i class="bi @icon me-1"></i>@cat.Name
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
     </header>
 
     <main class="container py-4">
         @if (TempData["Success"] is string okMsg)
         {
-            <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+            <div class="alert alert-success alert-dismissible fade show rounded-3 shadow-sm border-0" role="alert">
                 <i class="bi bi-check-circle-fill me-2"></i>@okMsg
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
             </div>
         }
         @if (TempData["Error"] is string errMsg)
         {
-            <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+            <div class="alert alert-danger alert-dismissible fade show rounded-3 shadow-sm border-0" role="alert">
                 <i class="bi bi-exclamation-triangle-fill me-2"></i>@errMsg
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
             </div>
@@ -156,26 +202,26 @@
                         <span class="ns-brand-mark">N</span>
                         <span class="fs-5 fw-bold text-white">@site.SiteName</span>
                     </div>
-                    <p class="small">Cửa hàng thiết bị &amp; phụ kiện công nghệ chính hãng. Cam kết nguồn gốc minh bạch, bảo hành đầy đủ và hỗ trợ thanh toán đa cổng an toàn.</p>
+                    <p class="small text-secondary-emphasis">Cửa hàng thiết bị &amp; phụ kiện công nghệ chính hãng. Cam kết nguồn gốc minh bạch, bảo hành đầy đủ và hỗ trợ thanh toán đa cổng an toàn.</p>
                     <p class="small mb-1"><i class="bi bi-geo-alt me-2 text-primary"></i>@site.Address</p>
                     <p class="small mb-1"><i class="bi bi-telephone me-2 text-primary"></i>@site.ContactPhone</p>
                     <p class="small mb-0"><i class="bi bi-envelope me-2 text-primary"></i>@site.ContactEmail</p>
                 </div>
                 <div class="col-lg-2 col-6">
-                    <h2 class="h6 text-white fw-semibold mb-3">Khám phá</h2>
+                    <h2 class="h6 text-white fw-semibold mb-3">Danh mục</h2>
                     <ul class="list-unstyled small d-flex flex-column gap-2">
-                        <li><a href="/">Trang chủ</a></li>
-                        <li><a href="/san-pham">Tất cả sản phẩm</a></li>
-                        <li><a href="/danh-muc/laptop">Laptop</a></li>
-                        <li><a href="/danh-muc/ban-phim-co">Bàn phím cơ</a></li>
-                        <li><a href="/lien-he">Liên hệ</a></li>
+                        @foreach (var cat in navCategories)
+                        {
+                            <li><a href="/danh-muc/@cat.Slug">@cat.Name</a></li>
+                        }
                     </ul>
                 </div>
                 <div class="col-lg-2 col-6">
-                    <h2 class="h6 text-white fw-semibold mb-3">Hỗ trợ</h2>
+                    <h2 class="h6 text-white fw-semibold mb-3">Hỗ trợ khách hàng</h2>
                     <ul class="list-unstyled small d-flex flex-column gap-2">
-                        <li><a href="/gio-hang">Giỏ hàng</a></li>
+                        <li><a href="/gio-hang">Giỏ hàng của bạn</a></li>
                         <li><a href="/don-hang-cua-toi">Tra cứu đơn hàng</a></li>
+                        <li><a href="/lien-he">Liên hệ &amp; Bảo hành</a></li>
                         <li><a href="/sitemap.xml">Sơ đồ trang (Sitemap)</a></li>
                         <li><a href="/robots.txt">Robots.txt</a></li>
                     </ul>
