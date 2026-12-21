@@ -72,8 +72,9 @@ main {
 }
 
 .ns-search-form {
-  max-width: 440px;
+  max-width: 340px;
   width: 100%;
+  flex: 1 1 220px;
 }
 
 .ns-search-input {
