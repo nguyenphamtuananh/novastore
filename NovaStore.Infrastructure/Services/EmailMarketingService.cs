@@ -1,12 +1,18 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Mail;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using MailKit.Net.Smtp;
+using MailKit.Security;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MimeKit;
+using MimeKit.Utils;
 using NovaStore.Application.DTOs;
 using NovaStore.Application.Helpers;
 using NovaStore.Application.Interfaces;
@@ -19,11 +25,12 @@ using NovaStore.Infrastructure.Persistence;
 
 namespace NovaStore.Infrastructure.Services;
 
-public class EmailMarketingService(
+public partial class EmailMarketingService(
     HttpClient httpClient,
     NovaStoreDbContext db,
     IOptions<MailChimpOptions> mailChimpAccessor,
     IOptions<SmtpOptions> smtpAccessor,
+    IWebHostEnvironment env,
     ILogger<EmailMarketingService> logger) : IEmailMarketingService
 {
     private readonly MailChimpOptions _mailChimp = mailChimpAccessor.Value;
@@ -170,7 +177,22 @@ public class EmailMarketingService(
                 return OperationResult<EmailCampaign>.Fail(campaign.StatusNote);
             }
 
-            var smtpResult = await SendViaSmtpAsync(campaign, subscribers, ct);
+            var realSubscribers = subscribers
+                .Where(s => !IsPlaceholderDemoEmail(s.Email))
+                .ToList();
+            var skippedDemoCount = subscribers.Count - realSubscribers.Count;
+
+            if (realSubscribers.Count == 0)
+            {
+                campaign.IsSuccess = false;
+                campaign.RecipientCount = 0;
+                campaign.StatusNote = "Chỉ có địa chỉ email mẫu (@example.com) trong danh sách. Vui lòng đăng ký ít nhất 1 email thật ở trang chủ trước khi gửi SMTP.";
+                db.EmailCampaigns.Add(campaign);
+                await db.SaveChangesAsync(ct);
+                return OperationResult<EmailCampaign>.Fail(campaign.StatusNote);
+            }
+
+            var smtpResult = await SendViaSmtpAsync(campaign, realSubscribers, baseUrl, skippedDemoCount, ct);
             campaign.IsSuccess = smtpResult.IsSuccess;
             campaign.StatusNote = smtpResult.Note;
             campaign.RecipientCount = smtpResult.SentCount;
@@ -301,45 +323,242 @@ public class EmailMarketingService(
     private async Task<(bool IsSuccess, int SentCount, string Note)> SendViaSmtpAsync(
         EmailCampaign campaign,
         List<NewsletterSubscriber> subscribers,
+        string baseUrl,
+        int skippedDemoCount,
         CancellationToken ct)
     {
         var sentCount = 0;
-        var fromEmail = string.IsNullOrWhiteSpace(_smtp.FromEmail) ? _smtp.Username.Trim() : _smtp.FromEmail.Trim();
+        var host = _smtp.Host.Trim();
+        var username = _smtp.Username.Trim();
+        var password = _smtp.Password.Trim();
+        var fromEmail = string.IsNullOrWhiteSpace(_smtp.FromEmail) ? username : _smtp.FromEmail.Trim();
         var fromName = string.IsNullOrWhiteSpace(_smtp.FromName) ? "NovaStore" : _smtp.FromName.Trim();
 
+        var (preparedHtml, inlineImages) = PrepareInlineImages(campaign.HtmlContent, baseUrl);
+
+        using var client = new SmtpClient { Timeout = 20_000 };
         try
         {
-            using var client = new SmtpClient(_smtp.Host.Trim(), _smtp.Port)
-            {
-                EnableSsl = _smtp.EnableSsl,
-                Credentials = new NetworkCredential(_smtp.Username.Trim(), _smtp.Password)
-            };
+            await ConnectSmtpIpv4Async(client, host, _smtp.Port, _smtp.EnableSsl, ct);
+            await client.AuthenticateAsync(username, password, ct);
 
             foreach (var sub in subscribers)
             {
                 ct.ThrowIfCancellationRequested();
-                using var message = new MailMessage
+                using var message = new MimeMessage();
+                message.From.Add(new MailboxAddress(fromName, fromEmail));
+                message.To.Add(new MailboxAddress(sub.FullName ?? string.Empty, sub.Email));
+                message.Subject = campaign.Subject;
+
+                var bodyBuilder = new BodyBuilder
                 {
-                    From = new MailAddress(fromEmail, fromName),
-                    Subject = campaign.Subject,
-                    Body = campaign.HtmlContent,
-                    IsBodyHtml = true,
-                    BodyEncoding = Encoding.UTF8,
-                    SubjectEncoding = Encoding.UTF8
+                    HtmlBody = preparedHtml
                 };
-                message.To.Add(sub.Email);
-                await client.SendMailAsync(message, ct);
+
+                foreach (var (filePath, cid) in inlineImages)
+                {
+                    var resource = await bodyBuilder.LinkedResources.AddAsync(filePath, ct);
+                    resource.ContentId = cid;
+                }
+
+                message.Body = bodyBuilder.ToMessageBody();
+                await client.SendAsync(FormatOptions.Default, new MailKit.SendRequest(message), ct);
                 sentCount++;
             }
 
-            return (true, sentCount, $"Đã gửi thành công {sentCount}/{subscribers.Count} email qua Gmail SMTP.");
+            var note = skippedDemoCount > 0
+                ? $"Đã gửi thành công {sentCount}/{subscribers.Count} email thật qua Gmail SMTP (đã bỏ qua {skippedDemoCount} địa chỉ mẫu @example.com)."
+                : $"Đã gửi thành công {sentCount}/{subscribers.Count} email qua Gmail SMTP.";
+
+            return (true, sentCount, note);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "SMTP campaign send failed after {SentCount} emails.", sentCount);
+            logger.LogError(ex, "SMTP campaign send failed after {SentCount}/{Total} real emails.", sentCount, subscribers.Count);
             return (sentCount > 0, sentCount, $"SMTP gửi được {sentCount}/{subscribers.Count} email. Lỗi: {ex.Message}");
         }
+        finally
+        {
+            if (client.IsConnected)
+            {
+                try
+                {
+                    await client.DisconnectAsync(true, CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogDebug(ex, "SMTP disconnect cleanup warning.");
+                }
+            }
+        }
     }
+
+    private static async Task ConnectSmtpIpv4Async(
+        SmtpClient client,
+        string host,
+        int configuredPort,
+        bool enableSsl,
+        CancellationToken ct)
+    {
+        var attempts = new List<(int Port, SecureSocketOptions Security)>();
+        if (configuredPort == 465)
+        {
+            attempts.Add((465, SecureSocketOptions.SslOnConnect));
+            attempts.Add((587, SecureSocketOptions.StartTls));
+        }
+        else
+        {
+            attempts.Add((configuredPort, enableSsl ? SecureSocketOptions.StartTls : SecureSocketOptions.Auto));
+            if (enableSsl && configuredPort == 587)
+            {
+                attempts.Add((465, SecureSocketOptions.SslOnConnect));
+            }
+        }
+
+        IPAddress[] ipv4Addresses;
+        try
+        {
+            ipv4Addresses = await Dns.GetHostAddressesAsync(host, AddressFamily.InterNetwork, ct);
+        }
+        catch
+        {
+            ipv4Addresses = [];
+        }
+
+        if (ipv4Addresses.Length == 0)
+        {
+            var fallback = attempts[0];
+            await client.ConnectAsync(host, fallback.Port, fallback.Security, ct);
+            return;
+        }
+
+        Exception? lastError = null;
+        foreach (var (port, security) in attempts)
+        {
+            foreach (var ip in ipv4Addresses)
+            {
+                ct.ThrowIfCancellationRequested();
+                Socket? socket = null;
+                try
+                {
+                    using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    connectCts.CancelAfter(TimeSpan.FromSeconds(15));
+
+                    socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+                    await socket.ConnectAsync(ip, port, connectCts.Token);
+                    await client.ConnectAsync(socket, host, port, security, connectCts.Token);
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    lastError = ex;
+                    if (socket is not null && !client.IsConnected)
+                    {
+                        socket.Dispose();
+                    }
+                    if (client.IsConnected)
+                    {
+                        try { await client.DisconnectAsync(false, CancellationToken.None); } catch { }
+                    }
+                }
+            }
+        }
+
+        throw lastError ?? new SocketException((int)SocketError.TimedOut);
+    }
+
+    private (string Html, Dictionary<string, string> InlineImages) PrepareInlineImages(string html, string baseUrl)
+    {
+        var inlineImages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(html) || string.IsNullOrWhiteSpace(env.WebRootPath))
+            return (html, inlineImages);
+
+        var webRootFull = Path.GetFullPath(env.WebRootPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var normalizedBase = (baseUrl ?? string.Empty).Trim().TrimEnd('/');
+
+        var rewritten = ImgSrcRegex().Replace(html, match =>
+        {
+            var rawSrc = match.Groups["src"].Value.Trim();
+            string? relativePath = null;
+
+            if (rawSrc.StartsWith("/images/", StringComparison.OrdinalIgnoreCase) ||
+                rawSrc.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase))
+            {
+                relativePath = rawSrc;
+            }
+            else if (!string.IsNullOrEmpty(normalizedBase) &&
+                     rawSrc.StartsWith(normalizedBase + "/", StringComparison.OrdinalIgnoreCase))
+            {
+                var candidate = rawSrc[normalizedBase.Length..];
+                if (candidate.StartsWith("/images/", StringComparison.OrdinalIgnoreCase) ||
+                    candidate.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase))
+                {
+                    relativePath = candidate;
+                }
+            }
+
+            if (relativePath is null)
+                return match.Value;
+
+            var queryIdx = relativePath.IndexOfAny(['?', '#']);
+            if (queryIdx >= 0)
+                relativePath = relativePath[..queryIdx];
+
+            var unescaped = Uri.UnescapeDataString(relativePath.TrimStart('/'))
+                .Replace('/', Path.DirectorySeparatorChar);
+            var fullPath = Path.GetFullPath(Path.Combine(webRootFull, unescaped));
+
+            if (!fullPath.StartsWith(webRootFull + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                return match.Value;
+
+            var ext = Path.GetExtension(fullPath);
+            if (!AllowedInlineImageExtensions.Contains(ext))
+                return match.Value;
+
+            var info = new FileInfo(fullPath);
+            if (!info.Exists || info.Length <= 0 || info.Length > MaxInlineImageBytes)
+                return match.Value;
+
+            if (!inlineImages.TryGetValue(fullPath, out var cid))
+            {
+                cid = MimeUtils.GenerateMessageId();
+                inlineImages[fullPath] = cid;
+            }
+
+            return $"{match.Groups["prefix"].Value}{match.Groups["quote"].Value}cid:{cid}{match.Groups["quote"].Value}";
+        });
+
+        return (rewritten, inlineImages);
+    }
+
+    private static bool IsPlaceholderDemoEmail(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            return true;
+
+        var atIndex = email.LastIndexOf('@');
+        if (atIndex < 0 || atIndex == email.Length - 1)
+            return true;
+
+        var domain = email[(atIndex + 1)..].Trim().ToLowerInvariant();
+        return domain is "example.com" or "example.org" or "example.net"
+               || domain.EndsWith(".example.com", StringComparison.Ordinal)
+               || domain.EndsWith(".example.org", StringComparison.Ordinal)
+               || domain.EndsWith(".example.net", StringComparison.Ordinal)
+               || domain.EndsWith(".invalid", StringComparison.Ordinal)
+               || domain.EndsWith(".test", StringComparison.Ordinal)
+               || domain.EndsWith(".localhost", StringComparison.Ordinal);
+    }
+
+    private const long MaxInlineImageBytes = 2 * 1024 * 1024;
+
+    private static readonly HashSet<string> AllowedInlineImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg", ".jpeg", ".png", ".gif", ".webp"
+    };
+
+    [GeneratedRegex(@"(?<prefix><img\b[^>]*?\bsrc\s*=\s*)(?<quote>[""'])(?<src>[^""']+)\k<quote>", RegexOptions.IgnoreCase)]
+    private static partial Regex ImgSrcRegex();
 
     private AuthenticationHeaderValue BuildMailChimpAuth()
     {
