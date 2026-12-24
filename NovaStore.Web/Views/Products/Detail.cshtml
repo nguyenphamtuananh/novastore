@@ -167,7 +167,7 @@
             <div class="lh-lg">
                 @if (!string.IsNullOrWhiteSpace(p.Description))
                 {
-                    @Html.Raw(p.Description)
+                    @Html.Raw(HtmlSanitizerHelper.Sanitize(p.Description))
                 }
                 else
                 {

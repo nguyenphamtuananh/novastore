@@ -18,20 +18,20 @@ public class AuthService(
         string password,
         CancellationToken ct = default)
     {
-        var key = usernameOrEmail.Trim();
+        var key = usernameOrEmail.Trim().ToLowerInvariant();
         var user = await db.AppUsers
             .FirstOrDefaultAsync(u =>
-                u.Username == key || u.Email == key, ct);
+                u.Username.ToLower() == key || u.Email.ToLower() == key, ct);
 
         if (user is null)
             return OperationResult<AppUser>.Fail("Tài khoản hoặc mật khẩu không chính xác.");
 
-        if (!user.IsActive)
-            return OperationResult<AppUser>.Fail("Tài khoản của bạn đã bị tạm khóa.");
-
         var verify = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, password);
         if (verify == PasswordVerificationResult.Failed)
             return OperationResult<AppUser>.Fail("Tài khoản hoặc mật khẩu không chính xác.");
+
+        if (!user.IsActive)
+            return OperationResult<AppUser>.Fail("Tài khoản của bạn đã bị tạm khóa.");
 
         if (verify == PasswordVerificationResult.SuccessRehashNeeded)
         {
@@ -47,12 +47,13 @@ public class AuthService(
         CancellationToken ct = default)
     {
         var username = model.Username.Trim();
+        var usernameLower = username.ToLowerInvariant();
         var email = model.Email.Trim().ToLowerInvariant();
 
-        if (await db.AppUsers.AnyAsync(u => u.Username == username, ct))
+        if (await db.AppUsers.AnyAsync(u => u.Username.ToLower() == usernameLower, ct))
             return OperationResult<AppUser>.Fail("Tên đăng nhập đã được sử dụng.");
 
-        if (await db.AppUsers.AnyAsync(u => u.Email == email, ct))
+        if (await db.AppUsers.AnyAsync(u => u.Email.ToLower() == email, ct))
             return OperationResult<AppUser>.Fail("Email đã được đăng ký trước đó.");
 
         var user = new AppUser

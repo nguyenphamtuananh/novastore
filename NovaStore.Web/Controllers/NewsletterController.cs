@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using NovaStore.Application.Interfaces;
 using NovaStore.Application.ViewModels;
 
@@ -8,6 +9,7 @@ public class NewsletterController(IEmailMarketingService marketingService) : Con
 {
     [HttpPost("/newsletter/subscribe")]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("newsletter")]
     public async Task<IActionResult> Subscribe([FromBody] NewsletterSubscribeRequest request, CancellationToken ct)
     {
         if (!ModelState.IsValid)

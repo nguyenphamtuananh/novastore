@@ -9,6 +9,16 @@
     };
 }
 
+<div class="ns-checkout-steps mb-4" aria-label="Tiến trình mua hàng">
+    <div class="ns-step-item done"><span class="ns-step-num"><i class="bi bi-check"></i></span>Giỏ hàng</div>
+    <span class="ns-step-line"></span>
+    <div class="ns-step-item done"><span class="ns-step-num"><i class="bi bi-check"></i></span>Thanh toán</div>
+    <span class="ns-step-line"></span>
+    <div class="ns-step-item @(Model.PaymentStatus == PaymentStatus.Failed ? "active" : "done")">
+        <span class="ns-step-num"><i class="bi @(Model.PaymentStatus == PaymentStatus.Failed ? "bi-exclamation" : "bi-check")"></i></span>Hoàn tất
+    </div>
+</div>
+
 <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5 mx-auto" style="max-width: 760px;">
     <div class="text-center mb-4">
         @if (Model.PaymentStatus == PaymentStatus.Failed)

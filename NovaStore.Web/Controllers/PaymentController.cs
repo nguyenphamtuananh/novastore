@@ -32,8 +32,26 @@ public class PaymentController(
 
         if (result.IsSuccess)
         {
-            await orderService.MarkPaymentSuccessAsync(result.OrderCode, result.TransactionId, ct);
-            TempData["Success"] = $"Thanh toán VNPAY thành công! Mã giao dịch: {result.TransactionId}.";
+            var order = await orderService.GetByOrderCodeAsync(result.OrderCode, null, ct);
+            if (order is null || order.PaymentMethod != PaymentMethod.VnPay)
+            {
+                logger.LogWarning("VNPAY callback order mismatch for {OrderCode}", result.OrderCode);
+                TempData["Error"] = "Không tìm thấy đơn hàng VNPAY tương ứng.";
+                return RedirectToAction("Index", "Home");
+            }
+
+            if (Math.Abs(result.Amount - order.TotalAmount) >= 1m)
+            {
+                logger.LogWarning("VNPAY callback amount mismatch for {OrderCode}: callback={CallbackAmount} order={OrderAmount}",
+                    result.OrderCode, result.Amount, order.TotalAmount);
+                TempData["Error"] = "Số tiền thanh toán VNPAY không khớp với đơn hàng.";
+                return RedirectToAction("Confirmation", "Checkout", new { orderCode = result.OrderCode });
+            }
+
+            var mark = await orderService.MarkPaymentSuccessAsync(result.OrderCode, result.TransactionId, ct);
+            TempData[mark.IsSuccess ? "Success" : "Error"] = mark.IsSuccess
+                ? $"Thanh toán VNPAY thành công! Mã giao dịch: {result.TransactionId}."
+                : (mark.ErrorMessage ?? "Không thể xác nhận thanh toán VNPAY.");
             return RedirectToAction("Confirmation", "Checkout", new { orderCode = result.OrderCode });
         }
 
@@ -177,11 +195,21 @@ public class PaymentController(
         var verify = await stripeService.VerifySessionAsync(sessionId, ct);
         if (verify.IsPaid && !string.IsNullOrWhiteSpace(verify.OrderCode))
         {
-            await orderService.MarkPaymentSuccessAsync(
+            var order = await orderService.GetByOrderCodeAsync(verify.OrderCode, null, ct);
+            if (order is null || order.PaymentMethod != PaymentMethod.Stripe)
+            {
+                logger.LogWarning("Stripe success callback order mismatch for {OrderCode}", verify.OrderCode);
+                TempData["Error"] = "Không tìm thấy đơn hàng Stripe tương ứng.";
+                return RedirectToAction("Index", "Home");
+            }
+
+            var mark = await orderService.MarkPaymentSuccessAsync(
                 verify.OrderCode,
                 verify.PaymentIntentId ?? verify.SessionId ?? sessionId,
                 ct);
-            TempData["Success"] = $"Thanh toán Stripe thành công! Mã giao dịch: {verify.PaymentIntentId}.";
+            TempData[mark.IsSuccess ? "Success" : "Error"] = mark.IsSuccess
+                ? $"Thanh toán Stripe thành công! Mã giao dịch: {verify.PaymentIntentId}."
+                : (mark.ErrorMessage ?? "Không thể xác nhận thanh toán Stripe.");
             return RedirectToAction("Confirmation", "Checkout", new { orderCode = verify.OrderCode });
         }
 
@@ -196,13 +224,27 @@ public class PaymentController(
         return RedirectToAction("Index", "Home");
     }
 
+    [Authorize]
     [HttpGet("/payment/stripe/cancel")]
     public async Task<IActionResult> StripeCancel([FromQuery] string? orderCode, CancellationToken ct)
     {
         if (!string.IsNullOrWhiteSpace(orderCode))
         {
-            await orderService.MarkPaymentFailedAsync(orderCode, null, ct);
-            TempData["Error"] = "Bạn đã hủy phiên thanh toán Stripe. Đơn hàng đã được hủy và hoàn lại tồn kho.";
+            var userId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : 0;
+            var isAdmin = User.IsInRole("Admin");
+            var order = await orderService.GetByOrderCodeAsync(orderCode, isAdmin ? null : userId, ct);
+
+            if (order is null || order.PaymentMethod != PaymentMethod.Stripe)
+            {
+                TempData["Error"] = "Không tìm thấy đơn hàng Stripe hợp lệ để hủy.";
+                return RedirectToAction("MyOrders", "Account");
+            }
+
+            if (order.PaymentStatus == PaymentStatus.Unpaid)
+            {
+                await orderService.MarkPaymentFailedAsync(orderCode, null, ct);
+                TempData["Error"] = "Bạn đã hủy phiên thanh toán Stripe. Đơn hàng đã được hủy và hoàn lại tồn kho.";
+            }
             return RedirectToAction("Confirmation", "Checkout", new { orderCode });
         }
 

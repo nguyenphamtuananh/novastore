@@ -7,7 +7,15 @@
     </ol>
 </nav>
 
-<h1 class="h2 fw-bold mb-4">Giỏ hàng của bạn</h1>
+<h1 class="h2 fw-bold mb-3">Giỏ hàng của bạn</h1>
+
+<div class="ns-checkout-steps mb-4" aria-label="Tiến trình mua hàng">
+    <div class="ns-step-item active"><span class="ns-step-num">1</span>Giỏ hàng</div>
+    <span class="ns-step-line"></span>
+    <div class="ns-step-item"><span class="ns-step-num">2</span>Thanh toán</div>
+    <span class="ns-step-line"></span>
+    <div class="ns-step-item"><span class="ns-step-num">3</span>Hoàn tất</div>
+</div>
 
 @if (Model.IsEmpty)
 {
@@ -86,7 +94,7 @@ else
         </div>
 
         <div class="col-lg-4">
-            <div class="card border-0 shadow-sm rounded-4 p-4">
+            <div class="card border-0 shadow-sm rounded-4 p-4 sticky-lg-top" style="top: 132px;">
                 <h2 class="h5 fw-bold mb-3">Tóm tắt đơn hàng</h2>
                 <div class="d-flex justify-content-between mb-2">
                     <span class="text-muted">Tổng số lượng</span>
@@ -101,7 +109,7 @@ else
                     <span class="fw-bold">Tổng thanh toán</span>
                     <span class="fs-4 fw-bold text-danger">@Model.TotalAmount.ToString("N0")đ</span>
                 </div>
-                <a href="/thanh-toan" class="btn btn-primary btn-lg w-100 fw-semibold">
+                <a href="/thanh-toan" class="btn btn-primary btn-lg rounded-3 w-100 fw-semibold shadow-sm">
                     Tiến hành thanh toán <i class="bi bi-arrow-right ms-1"></i>
                 </a>
                 <div class="small text-muted text-center mt-3">

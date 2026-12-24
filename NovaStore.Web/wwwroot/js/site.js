@@ -140,4 +140,33 @@ document.addEventListener("DOMContentLoaded", () => {
       input.value = "";
     });
   }
+
+  // Show/hide password toggle for auth forms
+  document.querySelectorAll("[data-toggle-password]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetId = btn.getAttribute("data-toggle-password");
+      const input = targetId ? document.getElementById(targetId) : null;
+      if (!input) return;
+      const isHidden = input.type === "password";
+      input.type = isHidden ? "text" : "password";
+      const icon = btn.querySelector("i");
+      if (icon) {
+        icon.className = isHidden ? "bi bi-eye-slash" : "bi bi-eye";
+      }
+      btn.setAttribute("aria-label", isHidden ? "Ẩn mật khẩu" : "Hiện mật khẩu");
+    });
+  });
+
+  // Back-to-top button
+  const scrollTopBtn = document.getElementById("nsScrollTop");
+  if (scrollTopBtn) {
+    const toggleScrollBtn = () => {
+      scrollTopBtn.classList.toggle("visible", window.scrollY > 320);
+    };
+    window.addEventListener("scroll", toggleScrollBtn, { passive: true });
+    scrollTopBtn.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    toggleScrollBtn();
+  }
 });

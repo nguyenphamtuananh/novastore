@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using NovaStore.Application.DTOs;
 using NovaStore.Application.Helpers;
@@ -139,15 +141,6 @@ public class ProductService(NovaStoreDbContext db) : IProductService
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(query))
-        {
-            var term = query.Trim();
-            productsQuery = productsQuery.Where(p =>
-                p.Name.Contains(term) ||
-                (p.ShortDescription != null && p.ShortDescription.Contains(term)) ||
-                p.Supplier.CompanyName.Contains(term));
-        }
-
         if (minPrice.HasValue && minPrice.Value > 0)
         {
             var minVal = (double)minPrice.Value;
@@ -160,23 +153,58 @@ public class ProductService(NovaStoreDbContext db) : IProductService
             productsQuery = productsQuery.Where(p => (double)(p.Price * (100 - p.DiscountPercent) / 100m) <= maxVal);
         }
 
-        productsQuery = sortBy switch
+        int totalItems;
+        int totalPages;
+        List<Product> products;
+
+        if (!string.IsNullOrWhiteSpace(query))
         {
-            "price_asc" => productsQuery.OrderBy(p => (double)(p.Price * (100 - p.DiscountPercent) / 100m)),
-            "price_desc" => productsQuery.OrderByDescending(p => (double)(p.Price * (100 - p.DiscountPercent) / 100m)),
-            "popular" => productsQuery.OrderByDescending(p => p.ViewCount),
-            "discount" => productsQuery.OrderByDescending(p => p.DiscountPercent),
-            _ => productsQuery.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
-        };
+            var tokens = NormalizeForSearch(query)
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-        var totalItems = await productsQuery.CountAsync(ct);
-        var totalPages = Math.Max(1, (int)Math.Ceiling(totalItems / (double)pageSize));
-        page = Math.Min(page, totalPages);
+            var candidates = await productsQuery.ToListAsync(ct);
+            var matched = candidates
+                .Where(p =>
+                {
+                    var haystack = NormalizeForSearch($"{p.Name} {p.ShortDescription} {p.Category.Name} {p.Supplier.CompanyName}");
+                    return tokens.All(t => haystack.Contains(t, StringComparison.Ordinal));
+                })
+                .ToList();
 
-        var products = await productsQuery
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(ct);
+            matched = sortBy switch
+            {
+                "price_asc" => matched.OrderBy(p => p.FinalPrice).ToList(),
+                "price_desc" => matched.OrderByDescending(p => p.FinalPrice).ToList(),
+                "popular" => matched.OrderByDescending(p => p.ViewCount).ToList(),
+                "discount" => matched.OrderByDescending(p => p.DiscountPercent).ToList(),
+                _ => matched.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id).ToList()
+            };
+
+            totalItems = matched.Count;
+            totalPages = Math.Max(1, (int)Math.Ceiling(totalItems / (double)pageSize));
+            page = Math.Min(page, totalPages);
+            products = matched.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        }
+        else
+        {
+            productsQuery = sortBy switch
+            {
+                "price_asc" => productsQuery.OrderBy(p => (double)(p.Price * (100 - p.DiscountPercent) / 100m)),
+                "price_desc" => productsQuery.OrderByDescending(p => (double)(p.Price * (100 - p.DiscountPercent) / 100m)),
+                "popular" => productsQuery.OrderByDescending(p => p.ViewCount),
+                "discount" => productsQuery.OrderByDescending(p => p.DiscountPercent),
+                _ => productsQuery.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
+            };
+
+            totalItems = await productsQuery.CountAsync(ct);
+            totalPages = Math.Max(1, (int)Math.Ceiling(totalItems / (double)pageSize));
+            page = Math.Min(page, totalPages);
+
+            products = await productsQuery
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(ct);
+        }
 
         return new ProductListViewModel
         {
@@ -245,21 +273,30 @@ public class ProductService(NovaStoreDbContext db) : IProductService
         };
     }
 
-    public Task<List<Product>> GetAllForAdminAsync(string? query = null, CancellationToken ct = default)
+    public async Task<List<Product>> GetAllForAdminAsync(string? query = null, CancellationToken ct = default)
     {
-        var q = db.Products
+        var list = await db.Products
             .AsNoTracking()
             .Include(p => p.Category)
             .Include(p => p.Supplier)
-            .AsQueryable();
+            .OrderByDescending(p => p.Id)
+            .ToListAsync(ct);
 
         if (!string.IsNullOrWhiteSpace(query))
         {
-            var term = query.Trim();
-            q = q.Where(p => p.Name.Contains(term) || p.Slug.Contains(term));
+            var tokens = NormalizeForSearch(query)
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+            list = list
+                .Where(p =>
+                {
+                    var haystack = NormalizeForSearch($"{p.Name} {p.Slug} {p.Category.Name} {p.Supplier.CompanyName}");
+                    return tokens.All(t => haystack.Contains(t, StringComparison.Ordinal));
+                })
+                .ToList();
         }
 
-        return q.OrderByDescending(p => p.Id).ToListAsync(ct);
+        return list;
     }
 
     public Task<List<Product>> GetActiveForSitemapAsync(CancellationToken ct = default)
@@ -294,7 +331,7 @@ public class ProductService(NovaStoreDbContext db) : IProductService
             StockQuantity = model.StockQuantity,
             ImageUrl = string.IsNullOrWhiteSpace(model.ImageUrl) ? DomainConstants.PlaceholderImageUrl : model.ImageUrl,
             ShortDescription = model.ShortDescription?.Trim(),
-            Description = model.Description,
+            Description = HtmlSanitizerHelper.Sanitize(model.Description),
             MetaTitle = BuildProductMetaTitle(model.MetaTitle, model.Name),
             MetaDescription = SeoHelper.BuildMetaDescription(model.MetaDescription, model.ShortDescription, model.Name),
             IsActive = model.IsActive,
@@ -330,7 +367,7 @@ public class ProductService(NovaStoreDbContext db) : IProductService
         if (!string.IsNullOrWhiteSpace(model.ImageUrl))
             product.ImageUrl = model.ImageUrl;
         product.ShortDescription = model.ShortDescription?.Trim();
-        product.Description = model.Description;
+        product.Description = HtmlSanitizerHelper.Sanitize(model.Description);
         product.MetaTitle = BuildProductMetaTitle(model.MetaTitle, model.Name);
         product.MetaDescription = SeoHelper.BuildMetaDescription(model.MetaDescription, model.ShortDescription, model.Name);
         product.IsActive = model.IsActive;
@@ -366,5 +403,28 @@ public class ProductService(NovaStoreDbContext db) : IProductService
     {
         var built = SeoHelper.BuildTitle(string.IsNullOrWhiteSpace(metaTitle) ? productName : metaTitle);
         return built.Length > 70 ? built[..70] : built;
+    }
+
+    private static string NormalizeForSearch(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+            return string.Empty;
+
+        var decomposed = input.Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(decomposed.Length);
+        foreach (var ch in decomposed)
+        {
+            var category = CharUnicodeInfo.GetUnicodeCategory(ch);
+            if (category == UnicodeCategory.NonSpacingMark)
+                continue;
+
+            sb.Append(ch switch
+            {
+                'đ' or 'Đ' => 'd',
+                _ => ch
+            });
+        }
+
+        return sb.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant();
     }
 }

@@ -15,6 +15,28 @@ public class LocalFileStorageService(IWebHostEnvironment environment) : IFileSto
         if (!isValid)
             return new FileUploadResult { IsSuccess = false, ErrorMessage = errorMessage };
 
+        await using var buffer = new MemoryStream();
+        await request.Content.CopyToAsync(buffer, ct);
+        if (buffer.Length <= 0 || buffer.Length > NovaStore.Domain.Constants.DomainConstants.MaxUploadSizeBytes)
+        {
+            return new FileUploadResult
+            {
+                IsSuccess = false,
+                ErrorMessage = "Dung lượng ảnh không hợp lệ hoặc vượt quá giới hạn 2MB."
+            };
+        }
+
+        buffer.Position = 0;
+        if (!FileStorageHelper.ValidateImageSignature(buffer, ext))
+        {
+            return new FileUploadResult
+            {
+                IsSuccess = false,
+                ErrorMessage = "Nội dung tệp không khớp định dạng ảnh hợp lệ (.jpg, .png hoặc .webp)."
+            };
+        }
+        buffer.Position = 0;
+
         var safeFolder = new string((request.Folder ?? "products")
             .Where(c => char.IsLetterOrDigit(c) || c == '-' || c == '_')
             .ToArray())
@@ -33,7 +55,7 @@ public class LocalFileStorageService(IWebHostEnvironment environment) : IFileSto
         var fullPath = Path.Combine(uploadDir, fileName);
 
         await using var targetStream = new FileStream(fullPath, FileMode.Create, FileAccess.Write, FileShare.None);
-        await request.Content.CopyToAsync(targetStream, ct);
+        await buffer.CopyToAsync(targetStream, ct);
 
         return new FileUploadResult
         {
@@ -53,7 +75,8 @@ public class LocalFileStorageService(IWebHostEnvironment environment) : IFileSto
 
         var relative = publicUrl.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
         var fullPath = Path.GetFullPath(Path.Combine(webRoot, relative));
-        var uploadsRoot = Path.GetFullPath(Path.Combine(webRoot, "uploads"));
+        var uploadsRoot = Path.GetFullPath(Path.Combine(webRoot, "uploads"))
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
 
         if (fullPath.StartsWith(uploadsRoot, StringComparison.OrdinalIgnoreCase) && File.Exists(fullPath))
         {

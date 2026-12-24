@@ -170,7 +170,9 @@
                 <h5 class="modal-title" id="previewModalTitle">Xem trước nội dung email</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <div class="modal-body" id="previewModalBody"></div>
+            <div class="modal-body p-0">
+                <iframe id="previewModalFrame" sandbox="" title="Xem trước nội dung email" style="width: 100%; height: 540px; border: 0;"></iframe>
+            </div>
         </div>
     </div>
 </div>
@@ -183,7 +185,10 @@
             modalEl.addEventListener("show.bs.modal", (event) => {
                 const btn = event.relatedTarget;
                 document.getElementById("previewModalTitle").textContent = btn.getAttribute("data-title") || "Xem trước";
-                document.getElementById("previewModalBody").innerHTML = btn.getAttribute("data-html") || "";
+                const frame = document.getElementById("previewModalFrame");
+                if (frame) {
+                    frame.srcdoc = btn.getAttribute("data-html") || "";
+                }
             });
         }
     </script>

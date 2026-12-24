@@ -25,6 +25,17 @@ public class OrderService(NovaStoreDbContext db) : IOrderService
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         try
         {
+            if (!string.IsNullOrWhiteSpace(transactionId))
+            {
+                var normalizedTx = transactionId.Trim();
+                var duplicateTx = await db.Orders.AnyAsync(o => o.TransactionId == normalizedTx, ct);
+                if (duplicateTx)
+                {
+                    await transaction.RollbackAsync(ct);
+                    return OperationResult<Order>.Fail("Giao dịch thanh toán này đã được ghi nhận trước đó.");
+                }
+            }
+
             var productIds = items.Select(i => i.ProductId).Distinct().ToList();
             var dbProducts = await db.Products
                 .Where(p => productIds.Contains(p.Id))
@@ -153,6 +164,12 @@ public class OrderService(NovaStoreDbContext db) : IOrderService
         var order = await db.Orders.FirstOrDefaultAsync(o => o.OrderCode == orderCode, ct);
         if (order is null)
             return OperationResult.Fail("Không tìm thấy đơn hàng.");
+
+        if (order.PaymentStatus == PaymentStatus.Paid)
+            return OperationResult.Ok("Đơn hàng đã được xác nhận thanh toán trước đó.");
+
+        if (order.OrderStatus == OrderStatusCode.Cancelled || order.PaymentStatus == PaymentStatus.Failed)
+            return OperationResult.Fail("Đơn hàng đã bị hủy và hoàn kho, không thể xác nhận thanh toán.");
 
         order.PaymentStatus = PaymentStatus.Paid;
         order.TransactionId = transactionId;

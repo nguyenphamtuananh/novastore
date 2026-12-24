@@ -15,9 +15,17 @@
     </ol>
 </nav>
 
-<h1 class="h2 fw-bold mb-4">Thanh toán đơn hàng</h1>
+<h1 class="h2 fw-bold mb-3">Thanh toán đơn hàng</h1>
 
-<form id="checkoutForm" asp-controller="Checkout" asp-action="PlaceOrder" method="post">
+<div class="ns-checkout-steps mb-4" aria-label="Tiến trình mua hàng">
+    <div class="ns-step-item done"><span class="ns-step-num"><i class="bi bi-check"></i></span>Giỏ hàng</div>
+    <span class="ns-step-line"></span>
+    <div class="ns-step-item active"><span class="ns-step-num">2</span>Thanh toán</div>
+    <span class="ns-step-line"></span>
+    <div class="ns-step-item"><span class="ns-step-num">3</span>Hoàn tất</div>
+</div>
+
+<form id="checkoutForm" asp-controller="Checkout" asp-action="PlaceOrder" method="post" data-account-info="@accountInfoJson">
     @Html.AntiForgeryToken()
     <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
@@ -63,7 +71,7 @@
 
                 <div class="d-flex flex-column gap-3">
                     <!-- 1. COD -->
-                    <label class="border rounded-3 p-3 d-flex align-items-start gap-3 cursor-pointer">
+                    <label class="ns-pay-option p-3 d-flex align-items-start gap-3">
                         <input type="radio" asp-for="PaymentMethod" value="@PaymentMethod.Cod" class="form-check-input mt-1" checked />
                         <div class="flex-grow-1">
                             <div class="d-flex justify-content-between align-items-center">
@@ -75,7 +83,7 @@
                     </label>
 
                     <!-- 2. VNPAY -->
-                    <label class="border rounded-3 p-3 d-flex align-items-start gap-3 cursor-pointer @(gateways.VnPayConfigured ? "" : "bg-light")">
+                    <label class="ns-pay-option p-3 d-flex align-items-start gap-3 @(gateways.VnPayConfigured ? "" : "bg-light")">
                         <input type="radio" asp-for="PaymentMethod" value="@PaymentMethod.VnPay" class="form-check-input mt-1" />
                         <div class="flex-grow-1">
                             <div class="d-flex justify-content-between align-items-center">
@@ -94,7 +102,7 @@
                     </label>
 
                     <!-- 3. PayPal -->
-                    <label class="border rounded-3 p-3 d-flex align-items-start gap-3 cursor-pointer @(gateways.PayPalConfigured ? "" : "bg-light")">
+                    <label class="ns-pay-option p-3 d-flex align-items-start gap-3 @(gateways.PayPalConfigured ? "" : "bg-light")">
                         <input type="radio" asp-for="PaymentMethod" value="@PaymentMethod.PayPal" class="form-check-input mt-1" />
                         <div class="flex-grow-1">
                             <div class="d-flex justify-content-between align-items-center">
@@ -113,7 +121,7 @@
                     </label>
 
                     <!-- 4. Stripe -->
-                    <label class="border rounded-3 p-3 d-flex align-items-start gap-3 cursor-pointer @(gateways.StripeConfigured ? "" : "bg-light")">
+                    <label class="ns-pay-option p-3 d-flex align-items-start gap-3 @(gateways.StripeConfigured ? "" : "bg-light")">
                         <input type="radio" asp-for="PaymentMethod" value="@PaymentMethod.Stripe" class="form-check-input mt-1" />
                         <div class="flex-grow-1">
                             <div class="d-flex justify-content-between align-items-center">
@@ -144,7 +152,7 @@
         </div>
 
         <div class="col-lg-5">
-            <div class="card border-0 shadow-sm rounded-4 p-4 sticky-lg-top" style="top: 84px;">
+            <div class="card border-0 shadow-sm rounded-4 p-4 sticky-lg-top" style="top: 132px;">
                 <h2 class="h5 fw-bold mb-3">Đơn hàng của bạn (@cart.TotalQuantity món)</h2>
                 <ul class="list-group list-group-flush mb-3">
                     @foreach (var item in cart.Items)
@@ -171,7 +179,7 @@
                     <span class="fs-4 fw-bold text-danger">@cart.TotalAmount.ToString("N0")đ</span>
                 </div>
 
-                <button type="submit" id="placeOrderBtn" class="btn btn-primary btn-lg w-100 fw-semibold">
+                <button type="submit" id="placeOrderBtn" class="btn btn-primary btn-lg rounded-3 w-100 fw-semibold shadow-sm">
                     <i class="bi bi-lock-fill me-2"></i>Xác nhận đặt hàng
                 </button>
             </div>
@@ -183,7 +191,13 @@
     <partial name="_ValidationScriptsPartial" />
     <script>
         (function () {
-            const accountInfo = @Html.Raw(accountInfoJson);
+            const formEl = document.getElementById("checkoutForm");
+            let accountInfo = {};
+            try {
+                accountInfo = JSON.parse((formEl && formEl.dataset.accountInfo) || "{}");
+            } catch {
+                accountInfo = {};
+            }
             const chk = document.getElementById("useAccountInfoChk");
             const nameInput = document.getElementById("receiverNameInput");
             const phoneInput = document.getElementById("receiverPhoneInput");
