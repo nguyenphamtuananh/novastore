@@ -49,6 +49,55 @@
                     </div>
                 </div>
 
+                <div class="border rounded-3 bg-light-subtle p-3 mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                        <div>
+                            <div class="fw-semibold small"><i class="bi bi-magic text-primary me-1"></i>Chọn mẫu chiến dịch có sẵn (1 chạm điền nhanh)</div>
+                            <div class="text-muted" style="font-size: 0.78rem;">Tự động điền Tiêu đề, Subject &amp; HTML chuẩn email (không phụ thuộc ảnh ngoài).</div>
+                        </div>
+                        <button type="button" id="clearTemplateBtn" class="btn btn-sm btn-outline-secondary">Xóa trắng</button>
+                    </div>
+                    <div class="row g-2 mt-1">
+                        <div class="col-md-6">
+                            <button type="button" class="ns-email-tpl-btn w-100 text-start" data-template-key="welcome" aria-pressed="false">
+                                <div class="fw-semibold small d-flex align-items-center gap-2">
+                                    <i class="bi bi-stars text-primary"></i>
+                                    <span>Chào mừng thành viên mới</span>
+                                </div>
+                                <div class="text-muted mt-1" style="font-size: 0.76rem;">Welcome &bull; Giới thiệu cửa hàng</div>
+                            </button>
+                        </div>
+                        <div class="col-md-6">
+                            <button type="button" class="ns-email-tpl-btn w-100 text-start" data-template-key="flash-sale" aria-pressed="false">
+                                <div class="fw-semibold small d-flex align-items-center gap-2">
+                                    <i class="bi bi-lightning-charge-fill text-danger"></i>
+                                    <span>Flash Sale cuối tuần (-16%)</span>
+                                </div>
+                                <div class="text-muted mt-1" style="font-size: 0.76rem;">Sony XM5, Keychron K8 Pro, MX 3S</div>
+                            </button>
+                        </div>
+                        <div class="col-md-6">
+                            <button type="button" class="ns-email-tpl-btn w-100 text-start" data-template-key="new-arrivals" aria-pressed="false">
+                                <div class="fw-semibold small d-flex align-items-center gap-2">
+                                    <i class="bi bi-box-seam text-dark"></i>
+                                    <span>Hàng mới về (Phụ kiện)</span>
+                                </div>
+                                <div class="text-muted mt-1" style="font-size: 0.76rem;">Webcam 4K, Hub Anker, SSD T7</div>
+                            </button>
+                        </div>
+                        <div class="col-md-6">
+                            <button type="button" class="ns-email-tpl-btn w-100 text-start" data-template-key="it-combo" aria-pressed="false">
+                                <div class="fw-semibold small d-flex align-items-center gap-2">
+                                    <i class="bi bi-laptop" style="color: #4f46e5;"></i>
+                                    <span>Combo Góc làm việc IT</span>
+                                </div>
+                                <div class="text-muted mt-1" style="font-size: 0.76rem;">Gợi ý 3 thiết bị gọn nhẹ, đỡ mỏi tay</div>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="templateStatusHint" class="small text-primary fw-medium mt-2 d-none"></div>
+                </div>
+
                 <div class="row g-3">
                     <div class="col-md-6">
                         <label asp-for="NewCampaign.Title" class="form-label fw-semibold"></label>
@@ -61,8 +110,10 @@
                         <span asp-validation-for="NewCampaign.Subject" class="text-danger small"></span>
                     </div>
                     <div class="col-12">
-                        <label asp-for="NewCampaign.PreviewText" class="form-label fw-semibold"></label>
-                        <input asp-for="NewCampaign.PreviewText" class="form-control" placeholder="Xem ngay các mẫu laptop và phụ kiện giảm giá..." />
+                        <label asp-for="NewCampaign.PreviewText" class="form-label fw-semibold">
+                            Văn bản xem trước (Preview Text) <span class="text-muted fw-normal small">(không bắt buộc)</span>
+                        </label>
+                        <input asp-for="NewCampaign.PreviewText" class="form-control" placeholder="(Không bắt buộc) Có thể bỏ trống nếu không cần..." />
                     </div>
                     <div class="col-12">
                         <label asp-for="NewCampaign.HtmlContent" class="form-label fw-semibold"></label>
@@ -72,9 +123,19 @@
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary mt-3 px-4 fw-semibold">
-                    <i class="bi bi-send me-1"></i>Gửi chiến dịch ngay
-                </button>
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <button type="submit" class="btn btn-primary px-4 fw-semibold">
+                        <i class="bi bi-send me-1"></i>Gửi chiến dịch ngay
+                    </button>
+                    <button type="button"
+                            id="previewDraftBtn"
+                            class="btn btn-outline-primary px-3 fw-semibold"
+                            data-bs-toggle="modal"
+                            data-bs-target="#previewModal"
+                            data-preview-source="draft">
+                        <i class="bi bi-eye me-1"></i>Xem trước nội dung
+                    </button>
+                </div>
             </form>
         </div>
 
@@ -180,15 +241,199 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script>
+        const campaignTemplates = {
+            welcome: {
+                label: "Chào mừng thành viên mới",
+                title: "Chào mừng thành viên mới NovaStore",
+                subject: "Chào mừng bạn đến với NovaStore — Khám phá 30+ thiết bị công nghệ chính hãng",
+                previewText: "",
+                html: `<div style="max-width:580px;margin:0 auto;font-family:'Segoe UI',Arial,sans-serif;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;color:#0f172a;">
+  <div style="background:linear-gradient(135deg,#0f172a,#2563eb);padding:26px 24px;text-align:center;color:#ffffff;">
+    <h2 style="margin:0 0 6px;font-size:22px;">Chào mừng bạn đến với NovaStore!</h2>
+    <p style="margin:0;font-size:14px;color:#dbeafe;">Cảm ơn bạn đã đăng ký nhận bản tin công nghệ chính hãng.</p>
+  </div>
+  <div style="padding:24px;line-height:1.65;font-size:14px;">
+    <p style="margin-top:0;">Xin chào,</p>
+    <p>Từ hôm nay, bạn sẽ là một trong những người đầu tiên nhận được thông báo về <strong>Flash Sale cuối tuần</strong>, sản phẩm công nghệ mới về và các mẹo nâng cấp góc làm việc từ <strong>NovaStore</strong>.</p>
+    <ul style="padding-left:18px;color:#334155;">
+      <li>100% hàng chính hãng từ ASUS, Apple, Dell, Sony, Logitech, Keychron, Anker.</li>
+      <li>Miễn phí giao hàng toàn quốc &amp; đổi mới 15 ngày nếu lỗi nhà sản xuất.</li>
+      <li>Thanh toán linh hoạt: COD, PayPal &amp; Stripe bảo mật SSL.</li>
+    </ul>
+    <div style="text-align:center;margin:24px 0 8px;">
+      <a href="/san-pham" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 26px;border-radius:999px;">Khám phá cửa hàng ngay &rarr;</a>
+    </div>
+  </div>
+  <div style="background:#f8fafc;padding:14px 24px;text-align:center;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">
+    NovaStore &bull; 227 Nguyễn Văn Cừ, Q.5, TP.HCM &bull; Hotline: 1900 6868
+  </div>
+</div>`
+            },
+            "flash-sale": {
+                label: "Flash Sale cuối tuần (-16%)",
+                title: "Flash Sale cuối tuần giảm đến 16%",
+                subject: "[DEAL HOT] Sony WH-1000XM5 giảm 16% & Keychron K8 Pro giảm 15% tại NovaStore",
+                previewText: "",
+                html: `<div style="max-width:580px;margin:0 auto;font-family:'Segoe UI',Arial,sans-serif;background:#ffffff;border:1px solid #fecdd3;border-radius:14px;overflow:hidden;color:#0f172a;">
+  <div style="background:linear-gradient(135deg,#0f172a,#be123c);padding:24px;text-align:center;color:#ffffff;">
+    <span style="display:inline-block;background:#ffffff;color:#be123c;font-weight:800;font-size:11px;padding:4px 12px;border-radius:999px;margin-bottom:8px;">FLASH SALE CUỐI TUẦN</span>
+    <h2 style="margin:0;font-size:22px;">Giảm Sâu Đến 16% — Số Lượng Có Hạn</h2>
+  </div>
+  <div style="padding:22px 24px;font-size:14px;line-height:1.6;">
+    <p style="margin-top:0;">Đừng bỏ lỡ 3 sản phẩm đang có mức giá tốt nhất tuần này tại <strong>NovaStore</strong>:</p>
+    <table width="100%" cellpadding="10" cellspacing="0" style="border-collapse:collapse;margin-bottom:18px;">
+      <tr style="border-bottom:1px solid #e2e8f0;">
+        <td><strong>Tai nghe Sony WH-1000XM5</strong><br /><span style="font-size:12px;color:#64748b;">Chống ồn ANC 8 micro &bull; Pin 30h</span></td>
+        <td align="right" style="white-space:nowrap;"><span style="color:#dc2626;font-weight:800;">6.291.600đ</span><br /><span style="font-size:12px;color:#94a3b8;text-decoration:line-through;">7.490.000đ</span></td>
+      </tr>
+      <tr style="border-bottom:1px solid #e2e8f0;">
+        <td><strong>Bàn phím cơ Keychron K8 Pro</strong><br /><span style="font-size:12px;color:#64748b;">TKL không dây &bull; Hot-swap 5 pin</span></td>
+        <td align="right" style="white-space:nowrap;"><span style="color:#dc2626;font-weight:800;">2.116.500đ</span><br /><span style="font-size:12px;color:#94a3b8;text-decoration:line-through;">2.490.000đ</span></td>
+      </tr>
+      <tr>
+        <td><strong>Chuột Logitech MX Master 3S</strong><br /><span style="font-size:12px;color:#64748b;">Silent Click &bull; 8.000 DPI dùng trên kính</span></td>
+        <td align="right" style="white-space:nowrap;"><span style="color:#dc2626;font-weight:800;">2.141.400đ</span><br /><span style="font-size:12px;color:#94a3b8;text-decoration:line-through;">2.490.000đ</span></td>
+      </tr>
+    </table>
+    <div style="text-align:center;">
+      <a href="/san-pham?sort=discount" style="display:inline-block;background:#e11d48;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 28px;border-radius:999px;">Săn Deal Ngay &rarr;</a>
+    </div>
+  </div>
+</div>`
+            },
+            "new-arrivals": {
+                label: "Hàng mới về (Phụ kiện)",
+                title: "Bộ sưu tập phụ kiện công nghệ mới về",
+                subject: "Hàng mới về tại NovaStore: Sạc Anker GaN 100W, SSD Samsung T7 2TB & Webcam 4K",
+                previewText: "",
+                html: `<div style="max-width:580px;margin:0 auto;font-family:'Segoe UI',Arial,sans-serif;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;color:#0f172a;">
+  <div style="background:#0f172a;padding:24px;color:#ffffff;">
+    <span style="display:inline-block;background:#2563eb;color:#ffffff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;margin-bottom:8px;">MỚI RA MẮT</span>
+    <h2 style="margin:0 0 4px;font-size:21px;">Hàng mới về — Gọn nhẹ cho mọi chuyến đi</h2>
+    <p style="margin:0;font-size:13px;color:#cbd5e1;">Trọn bộ phụ kiện làm việc từ xa chính hãng vừa cập bến NovaStore.</p>
+  </div>
+  <div style="padding:22px 24px;font-size:14px;line-height:1.65;">
+    <p style="margin-top:0;">Những món phụ kiện nhỏ nhưng nâng cấp hiệu suất rõ rệt:</p>
+    <ul style="padding-left:18px;color:#334155;">
+      <li><a href="/san-pham/webcam-logitech-brio-4k-pro" style="color:#2563eb;font-weight:700;text-decoration:none;">Webcam Logitech Brio 4K Pro</a> — Hình ảnh HDR sắc nét cho họp online &amp; stream.</li>
+      <li><a href="/san-pham/hub-chuyen-doi-anker-565-11-in-1" style="color:#2563eb;font-weight:700;text-decoration:none;">Hub Anker 565 11-in-1 USB-C</a> — Mở rộng HDMI 4K, LAN, SD &amp; sạc PD 100W.</li>
+      <li><a href="/san-pham/sac-nhanh-anker-prime-100w-gan" style="color:#2563eb;font-weight:700;text-decoration:none;">Củ sạc nhanh Anker Prime 100W GaN</a> — Sạc cùng lúc laptop &amp; điện thoại siêu gọn.</li>
+      <li><a href="/san-pham/ssd-di-dong-samsung-t7-shield-2tb" style="color:#2563eb;font-weight:700;text-decoration:none;">SSD di động Samsung T7 Shield 2TB</a> — Chuẩn chống sốc IP65, tốc độ 1.050MB/s.</li>
+    </ul>
+    <div style="text-align:center;margin-top:20px;">
+      <a href="/danh-muc/phu-kien-cong-nghe" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:700;padding:11px 26px;border-radius:999px;">Xem danh mục Phụ kiện &rarr;</a>
+    </div>
+  </div>
+</div>`
+            },
+            "it-combo": {
+                label: "Combo Góc làm việc IT",
+                title: "Gợi ý combo góc làm việc cho lập trình viên",
+                subject: "3 thiết bị giúp góc làm việc gọn gàng & đỡ mỏi tay suốt 8 tiếng",
+                previewText: "",
+                html: `<div style="max-width:580px;margin:0 auto;font-family:'Segoe UI',Arial,sans-serif;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;color:#0f172a;">
+  <div style="background:linear-gradient(135deg,#1e3a8a,#4f46e5);padding:24px;color:#ffffff;">
+    <h2 style="margin:0 0 6px;font-size:21px;">Gợi ý Combo Góc Làm Việc Chuẩn IT</h2>
+    <p style="margin:0;font-size:13px;color:#e0e7ff;">Mỏng nhẹ &bull; Gõ êm &bull; Bảo vệ cổ tay mỗi ngày</p>
+  </div>
+  <div style="padding:22px 24px;font-size:14px;line-height:1.65;">
+    <p style="margin-top:0;">Nếu bạn đang muốn tối ưu bàn làm việc gọn gàng không dây, đây là bộ 3 được khách hàng NovaStore chọn nhiều nhất:</p>
+    <p><strong>1. Laptop màn hình OLED siêu nhẹ:</strong> <a href="/san-pham/laptop-asus-zenbook-14-oled" style="color:#2563eb;text-decoration:none;">ASUS Zenbook 14 OLED UX3405</a> (chỉ 1.2kg, 3K 120Hz, Core Ultra 5).</p>
+    <p><strong>2. Bàn phím cơ nhôm CNC không dây:</strong> <a href="/san-pham/ban-phim-co-keychron-q1-pro" style="color:#2563eb;text-decoration:none;">Keychron Q1 Pro</a> (kết nối 3 thiết bị, tương thích macOS &amp; Windows).</p>
+    <p><strong>3. Chuột đứng công thái học:</strong> <a href="/san-pham/chuot-logitech-lift-vertical" style="color:#2563eb;text-decoration:none;">Logitech Lift Vertical 57°</a> (giảm căng cổ tay khi làm việc dài giờ).</p>
+    <div style="text-align:center;margin-top:20px;">
+      <a href="/san-pham" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:700;padding:11px 26px;border-radius:999px;">Xem chi tiết tại NovaStore</a>
+    </div>
+  </div>
+</div>`
+            }
+        };
+
+        const titleInput = document.getElementById("NewCampaign_Title");
+        const subjectInput = document.getElementById("NewCampaign_Subject");
+        const previewTextInput = document.getElementById("NewCampaign_PreviewText");
+        const htmlInput = document.getElementById("NewCampaign_HtmlContent");
+        const statusHint = document.getElementById("templateStatusHint");
+        const tplButtons = document.querySelectorAll(".ns-email-tpl-btn");
+
+        function triggerValidationRefresh(elements) {
+            elements.forEach((el) => {
+                if (!el) return;
+                el.dispatchEvent(new Event("input", { bubbles: true }));
+                el.dispatchEvent(new Event("change", { bubbles: true }));
+                if (window.jQuery && typeof window.jQuery.fn.valid === "function") {
+                    const $el = window.jQuery(el);
+                    if ($el.closest("form").data("validator")) {
+                        $el.valid();
+                    }
+                }
+            });
+        }
+
+        function clearActiveTemplateButtons() {
+            tplButtons.forEach((btn) => {
+                btn.classList.remove("active");
+                btn.setAttribute("aria-pressed", "false");
+            });
+        }
+
+        tplButtons.forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const key = btn.getAttribute("data-template-key");
+                const tpl = campaignTemplates[key];
+                if (!tpl) return;
+
+                if (titleInput) titleInput.value = tpl.title;
+                if (subjectInput) subjectInput.value = tpl.subject;
+                if (previewTextInput) previewTextInput.value = tpl.previewText;
+                if (htmlInput) htmlInput.value = tpl.html;
+
+                clearActiveTemplateButtons();
+                btn.classList.add("active");
+                btn.setAttribute("aria-pressed", "true");
+
+                triggerValidationRefresh([titleInput, subjectInput, previewTextInput, htmlInput]);
+
+                if (statusHint) {
+                    statusHint.textContent = `Đã áp dụng mẫu "${tpl.label}" — bạn có thể xem trước, chỉnh sửa hoặc bấm Gửi ngay.`;
+                    statusHint.classList.remove("d-none");
+                }
+            });
+        });
+
+        const clearBtn = document.getElementById("clearTemplateBtn");
+        if (clearBtn) {
+            clearBtn.addEventListener("click", () => {
+                if (titleInput) titleInput.value = "";
+                if (subjectInput) subjectInput.value = "";
+                if (previewTextInput) previewTextInput.value = "";
+                if (htmlInput) htmlInput.value = "";
+                clearActiveTemplateButtons();
+                if (statusHint) {
+                    statusHint.textContent = "";
+                    statusHint.classList.add("d-none");
+                }
+            });
+        }
+
         const modalEl = document.getElementById("previewModal");
         if (modalEl) {
             modalEl.addEventListener("show.bs.modal", (event) => {
                 const btn = event.relatedTarget;
-                document.getElementById("previewModalTitle").textContent = btn.getAttribute("data-title") || "Xem trước";
+                const modalTitle = document.getElementById("previewModalTitle");
                 const frame = document.getElementById("previewModalFrame");
-                if (frame) {
-                    frame.srcdoc = btn.getAttribute("data-html") || "";
+                if (!frame) return;
+
+                if (btn && btn.getAttribute("data-preview-source") === "draft") {
+                    const draftTitle = (subjectInput && subjectInput.value.trim()) || (titleInput && titleInput.value.trim()) || "Xem trước nội dung đang soạn";
+                    const draftHtml = htmlInput ? htmlInput.value.trim() : "";
+                    if (modalTitle) modalTitle.textContent = draftTitle;
+                    frame.srcdoc = draftHtml || `<div style="font-family:'Segoe UI',Arial,sans-serif;padding:40px 24px;text-align:center;color:#64748b;">Chưa có nội dung HTML để xem trước. Hãy chọn một mẫu có sẵn hoặc nhập mã HTML vào form.</div>`;
+                    return;
                 }
+
+                if (modalTitle) modalTitle.textContent = (btn && btn.getAttribute("data-title")) || "Xem trước";
+                frame.srcdoc = (btn && btn.getAttribute("data-html")) || "";
             });
         }
     </script>
