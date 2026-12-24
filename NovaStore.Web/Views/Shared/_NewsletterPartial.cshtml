@@ -1,21 +1,26 @@
-<div class="row align-items-center g-4">
-    <div class="col-lg-6">
-        <h2 class="h4 fw-bold mb-1">Đăng ký nhận bản tin công nghệ</h2>
-        <p class="text-muted mb-0">Nhận thông báo ưu đãi độc quyền, flash sale cuối tuần và sản phẩm mới nhất từ NovaStore.</p>
-    </div>
-    <div class="col-lg-6">
-        <form id="newsletterForm" class="row g-2" novalidate>
-            @Html.AntiForgeryToken()
-            <div class="col-sm-4">
-                <input type="text" name="fullName" class="form-control" placeholder="Họ tên (tùy chọn)" maxlength="120" />
-            </div>
-            <div class="col-sm-5">
-                <input type="email" name="email" class="form-control" placeholder="Nhập email của bạn" required maxlength="150" />
-            </div>
-            <div class="col-sm-3 d-grid">
-                <button type="submit" class="btn btn-primary fw-semibold">Đăng ký</button>
-            </div>
-        </form>
-        <div id="newsletterMessage" class="small mt-2" aria-live="polite"></div>
+<div class="ns-newsletter-card p-4 p-md-5 shadow-sm">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-6">
+            <span class="badge rounded-pill bg-white bg-opacity-15 text-white border border-white border-opacity-25 px-3 py-1 mb-2 fw-semibold">
+                <i class="bi bi-envelope-heart me-1"></i>Ưu đãi thành viên
+            </span>
+            <h2 class="h3 fw-bold text-white mb-2">Đăng ký nhận bản tin công nghệ</h2>
+            <p class="text-light opacity-75 mb-0">Nhận thông báo ưu đãi độc quyền, flash sale cuối tuần và sản phẩm mới nhất từ NovaStore.</p>
+        </div>
+        <div class="col-lg-6">
+            <form id="newsletterForm" class="row g-2" novalidate>
+                @Html.AntiForgeryToken()
+                <div class="col-sm-4">
+                    <input type="text" name="fullName" class="form-control rounded-pill px-3 border-0" placeholder="Họ tên (tùy chọn)" maxlength="120" />
+                </div>
+                <div class="col-sm-5">
+                    <input type="email" name="email" class="form-control rounded-pill px-3 border-0" placeholder="Nhập email của bạn" required maxlength="150" />
+                </div>
+                <div class="col-sm-3 d-grid">
+                    <button type="submit" class="btn btn-warning text-dark rounded-pill fw-bold">Đăng ký</button>
+                </div>
+            </form>
+            <div id="newsletterMessage" class="small mt-2" aria-live="polite"></div>
+        </div>
     </div>
 </div>

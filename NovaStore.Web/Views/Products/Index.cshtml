@@ -94,7 +94,7 @@
                         <input type="hidden" name="maxPrice" value="@Model.MaxPrice.Value.ToString("0")" />
                     }
                     <label for="sortSelect" class="small text-muted text-nowrap d-none d-sm-inline">Sắp xếp:</label>
-                    <select id="sortSelect" name="sort" class="form-select form-select-sm rounded-pill px-3" onchange="this.form.submit()" aria-label="Sắp xếp sản phẩm">
+                    <select id="sortSelect" name="sort" class="form-select form-select-sm rounded-pill ps-3 pe-5 flex-shrink-0" style="min-width: 175px;" onchange="this.form.submit()" aria-label="Sắp xếp sản phẩm">
                         <option value="" selected="@(string.IsNullOrEmpty(Model.SortBy))">Mới nhất</option>
                         <option value="popular" selected="@(Model.SortBy == "popular")">Xem nhiều nhất</option>
                         <option value="discount" selected="@(Model.SortBy == "discount")">Giảm giá sâu</option>

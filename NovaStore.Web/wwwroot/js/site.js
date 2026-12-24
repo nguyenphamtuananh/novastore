@@ -12,7 +12,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const btn = nlForm.querySelector("button[type='submit']");
 
       if (!emailInput || !msgBox) return;
-      msgBox.className = "small mt-2 text-info";
+      msgBox.className = "small mt-2 text-light opacity-75";
       msgBox.textContent = "Đang đăng ký...";
       if (btn) btn.disabled = true;
 
@@ -30,15 +30,15 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         const data = await res.json();
         if (res.ok && data.isSuccess) {
-          msgBox.className = "small mt-2 text-success fw-semibold";
+          msgBox.className = "small mt-2 text-white bg-success bg-opacity-75 rounded-pill px-3 py-1 d-inline-block fw-semibold";
           msgBox.textContent = data.message || "Đăng ký nhận tin thành công!";
           nlForm.reset();
         } else {
-          msgBox.className = "small mt-2 text-danger fw-semibold";
+          msgBox.className = "small mt-2 text-white bg-danger bg-opacity-75 rounded-pill px-3 py-1 d-inline-block fw-semibold";
           msgBox.textContent = data.message || "Không thể đăng ký. Vui lòng kiểm tra lại email.";
         }
       } catch {
-        msgBox.className = "small mt-2 text-danger";
+        msgBox.className = "small mt-2 text-warning fw-semibold";
         msgBox.textContent = "Lỗi kết nối máy chủ. Vui lòng thử lại sau.";
       } finally {
         if (btn) btn.disabled = false;

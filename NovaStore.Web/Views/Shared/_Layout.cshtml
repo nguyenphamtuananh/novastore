@@ -96,13 +96,13 @@
 
                 <ul class="navbar-nav align-items-lg-center gap-lg-1 mb-2 mb-lg-0 text-nowrap">
                     <li class="nav-item">
-                        <a class="nav-link fw-semibold px-2 @(currentPath == "/" ? "text-primary" : "")" href="/">Trang chủ</a>
+                        <a class="nav-link fw-semibold px-3 @(currentPath == "/" ? "ns-nav-active" : "")" href="/">Trang chủ</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link fw-semibold px-2 @(currentPath.StartsWith("/san-pham") ? "text-primary" : "")" href="/san-pham">Sản phẩm</a>
+                        <a class="nav-link fw-semibold px-3 @(currentPath.StartsWith("/san-pham") ? "ns-nav-active" : "")" href="/san-pham">Sản phẩm</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link fw-semibold px-2 @(currentPath == "/lien-he" ? "text-primary" : "")" href="/lien-he">Liên hệ</a>
+                        <a class="nav-link fw-semibold px-3 @(currentPath == "/lien-he" ? "ns-nav-active" : "")" href="/lien-he">Liên hệ</a>
                     </li>
                 </ul>
 
@@ -188,10 +188,8 @@
         @RenderBody()
     </main>
 
-    <section class="bg-white border-top py-5 mt-5">
-        <div class="container">
-            @await Html.PartialAsync("_NewsletterPartial")
-        </div>
+    <section class="container mt-5 mb-5">
+        @await Html.PartialAsync("_NewsletterPartial")
     </section>
 
     <footer class="ns-footer pt-5 pb-4">
