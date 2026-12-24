@@ -161,15 +161,55 @@ public class ProductService(NovaStoreDbContext db) : IProductService
         {
             var tokens = NormalizeForSearch(query)
                 .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var normalizedQuery = string.Join(' ', tokens);
 
             var candidates = await productsQuery.ToListAsync(ct);
-            var matched = candidates
-                .Where(p =>
+            List<Product> matched;
+
+            if (tokens.Length == 0)
+            {
+                matched = candidates;
+            }
+            else
+            {
+                var exactCategory = currentCategory is null
+                    ? categories.FirstOrDefault(c =>
+                        string.Equals(NormalizeForSearch(c.Name), normalizedQuery, StringComparison.Ordinal) ||
+                        string.Equals(NormalizeForSearch(c.Slug.Replace('-', ' ')), normalizedQuery, StringComparison.Ordinal))
+                    : null;
+
+                if (exactCategory is not null)
                 {
-                    var haystack = NormalizeForSearch($"{p.Name} {p.ShortDescription} {p.Category.Name} {p.Supplier.CompanyName}");
-                    return tokens.All(t => haystack.Contains(t, StringComparison.Ordinal));
-                })
-                .ToList();
+                    matched = candidates
+                        .Where(p => p.CategoryId == exactCategory.Id)
+                        .ToList();
+                }
+                else
+                {
+                    // Tier 1: match product identity (name, category, slug) so category/product queries
+                    // like "màn hình" do not pull in laptops that only mention "màn hình" in specs.
+                    matched = candidates
+                        .Where(p =>
+                        {
+                            var primaryHaystack = NormalizeForSearch($"{p.Name} {p.Category.Name} {p.Slug.Replace('-', ' ')}");
+                            return tokens.All(t => primaryHaystack.Contains(t, StringComparison.Ordinal));
+                        })
+                        .ToList();
+
+                    // Tier 2: fall back to description & supplier so spec searches ("rtx 4060", "chống ồn", "240hz") still work.
+                    if (matched.Count == 0)
+                    {
+                        matched = candidates
+                            .Where(p =>
+                            {
+                                var extendedHaystack = NormalizeForSearch(
+                                    $"{p.Name} {p.Category.Name} {p.Slug.Replace('-', ' ')} {p.ShortDescription} {p.Supplier.CompanyName}");
+                                return tokens.All(t => extendedHaystack.Contains(t, StringComparison.Ordinal));
+                            })
+                            .ToList();
+                    }
+                }
+            }
 
             matched = sortBy switch
             {
