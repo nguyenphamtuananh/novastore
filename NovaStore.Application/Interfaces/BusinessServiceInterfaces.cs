@@ -52,6 +52,7 @@ public interface IEmailMarketingService
 {
     bool MailChimpConfigured { get; }
     bool SmtpConfigured { get; }
+    bool BrevoConfigured { get; }
     Task<NewsletterSubscribeResult> SubscribeAsync(NewsletterSubscribeRequest request, CancellationToken ct = default);
     Task<MarketingDashboardViewModel> GetDashboardAsync(CancellationToken ct = default);
     Task<OperationResult<EmailCampaign>> SendCampaignAsync(SendCampaignViewModel model, string baseUrl, CancellationToken ct = default);

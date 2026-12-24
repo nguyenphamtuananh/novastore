@@ -3,24 +3,35 @@
 <h1 class="h3 fw-bold mb-4">Email Marketing &amp; Quản lý chiến dịch</h1>
 
 <div class="row g-3 mb-4">
-    <div class="col-md-6">
-        <div class="card border-0 shadow-sm rounded-4 p-3 d-flex flex-row justify-content-between align-items-center">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4 p-3 h-100 d-flex flex-row justify-content-between align-items-center gap-2">
+            <div>
+                <div class="fw-bold">Brevo HTTP API</div>
+                <div class="small text-muted">Gửi email trực tiếp qua HTTPS (khuyên dùng trên Render Free)</div>
+            </div>
+            <span class="badge flex-shrink-0 @(Model.BrevoConfigured ? "bg-success" : "bg-warning text-dark")">
+                @(Model.BrevoConfigured ? "Đã cấu hình" : "Chưa cấu hình API Key")
+            </span>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4 p-3 h-100 d-flex flex-row justify-content-between align-items-center gap-2">
             <div>
                 <div class="fw-bold">MailChimp Marketing API</div>
                 <div class="small text-muted">Đồng bộ Audience &amp; gửi chiến dịch quy mô lớn</div>
             </div>
-            <span class="badge @(Model.MailChimpConfigured ? "bg-success" : "bg-warning text-dark")">
+            <span class="badge flex-shrink-0 @(Model.MailChimpConfigured ? "bg-success" : "bg-warning text-dark")">
                 @(Model.MailChimpConfigured ? "Đã cấu hình" : "Chưa cấu hình API Key")
             </span>
         </div>
     </div>
-    <div class="col-md-6">
-        <div class="card border-0 shadow-sm rounded-4 p-3 d-flex flex-row justify-content-between align-items-center">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4 p-3 h-100 d-flex flex-row justify-content-between align-items-center gap-2">
             <div>
                 <div class="fw-bold">Gmail SMTP</div>
-                <div class="small text-muted">Gửi email HTML trực tiếp tới danh sách Subscribers</div>
+                <div class="small text-muted">Gửi trực tiếp qua SMTP (Local/VPS; Render Free chặn 465/587)</div>
             </div>
-            <span class="badge @(Model.SmtpConfigured ? "bg-success" : "bg-warning text-dark")">
+            <span class="badge flex-shrink-0 @(Model.SmtpConfigured ? "bg-success" : "bg-warning text-dark")">
                 @(Model.SmtpConfigured ? "Đã cấu hình" : "Chưa cấu hình SMTP")
             </span>
         </div>
@@ -39,6 +50,11 @@
                     <label class="form-label fw-semibold d-block">Chọn kênh gửi (chọn trực tiếp, không tự ghi đè)</label>
                     <div class="d-flex flex-wrap gap-3">
                         <label class="border rounded-3 px-3 py-2 d-flex align-items-center gap-2">
+                            <input type="radio" asp-for="NewCampaign.Channel" value="@EmailChannel.Brevo" class="form-check-input m-0" />
+                            <span><strong>Brevo HTTP API</strong></span>
+                            <span class="badge bg-primary-subtle text-primary">Render Free</span>
+                        </label>
+                        <label class="border rounded-3 px-3 py-2 d-flex align-items-center gap-2">
                             <input type="radio" asp-for="NewCampaign.Channel" value="@EmailChannel.MailChimp" class="form-check-input m-0" />
                             <span><strong>MailChimp API</strong></span>
                         </label>
@@ -53,7 +69,7 @@
                     <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                         <div>
                             <div class="fw-semibold small"><i class="bi bi-magic text-primary me-1"></i>Chọn mẫu chiến dịch có sẵn (1 chạm điền nhanh)</div>
-                            <div class="text-muted" style="font-size: 0.78rem;">Tự động điền Tiêu đề, Subject &amp; HTML kèm hình ảnh sản phẩm thật (tự động nhúng ảnh khi gửi SMTP &amp; chuẩn hóa link khi gửi MailChimp).</div>
+                            <div class="text-muted" style="font-size: 0.78rem;">Tự động điền Tiêu đề, Subject &amp; HTML kèm hình ảnh sản phẩm thật (tự động nhúng ảnh khi gửi SMTP &amp; chuẩn hóa link HTTPS khi gửi Brevo / MailChimp).</div>
                         </div>
                         <button type="button" id="clearTemplateBtn" class="btn btn-sm btn-outline-secondary flex-shrink-0">Xóa trắng</button>
                     </div>

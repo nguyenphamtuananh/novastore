@@ -51,6 +51,7 @@ public class MarketingDashboardViewModel
 {
     public bool MailChimpConfigured { get; set; }
     public bool SmtpConfigured { get; set; }
+    public bool BrevoConfigured { get; set; }
     public List<NewsletterSubscriber> Subscribers { get; set; } = [];
     public List<EmailCampaign> Campaigns { get; set; } = [];
     public SendCampaignViewModel NewCampaign { get; set; } = new();

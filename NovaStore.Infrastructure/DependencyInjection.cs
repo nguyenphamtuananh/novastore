@@ -23,6 +23,7 @@ public static class DependencyInjection
         services.Configure<StripeOptions>(configuration.GetSection(StripeOptions.SectionName));
         services.Configure<MailChimpOptions>(configuration.GetSection(MailChimpOptions.SectionName));
         services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
+        services.Configure<BrevoOptions>(configuration.GetSection(BrevoOptions.SectionName));
         services.Configure<LiveChatOptions>(configuration.GetSection(LiveChatOptions.SectionName));
 
         var provider = configuration[$"{DatabaseOptions.SectionName}:Provider"]?.Trim() ?? "SqlServer";

@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using MailKit.Net.Smtp;
 using MailKit.Security;
@@ -30,14 +31,22 @@ public partial class EmailMarketingService(
     NovaStoreDbContext db,
     IOptions<MailChimpOptions> mailChimpAccessor,
     IOptions<SmtpOptions> smtpAccessor,
+    IOptions<BrevoOptions> brevoAccessor,
     IWebHostEnvironment env,
     ILogger<EmailMarketingService> logger) : IEmailMarketingService
 {
+    private static readonly JsonSerializerOptions BrevoJsonOptions = new()
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
+
     private readonly MailChimpOptions _mailChimp = mailChimpAccessor.Value;
     private readonly SmtpOptions _smtp = smtpAccessor.Value;
+    private readonly BrevoOptions _brevo = brevoAccessor.Value;
 
     public bool MailChimpConfigured => _mailChimp.IsConfigured;
     public bool SmtpConfigured => _smtp.IsConfigured;
+    public bool BrevoConfigured => _brevo.IsConfigured && !string.IsNullOrWhiteSpace(ResolveBrevoFromEmail());
 
     public async Task<NewsletterSubscribeResult> SubscribeAsync(
         NewsletterSubscribeRequest request,
@@ -106,11 +115,14 @@ public partial class EmailMarketingService(
         {
             MailChimpConfigured = _mailChimp.IsConfigured,
             SmtpConfigured = _smtp.IsConfigured,
+            BrevoConfigured = BrevoConfigured,
             Subscribers = subscribers,
             Campaigns = campaigns,
             NewCampaign = new SendCampaignViewModel
             {
-                Channel = _smtp.IsConfigured ? EmailChannel.Smtp : EmailChannel.MailChimp
+                Channel = BrevoConfigured
+                    ? EmailChannel.Brevo
+                    : (_smtp.IsConfigured ? EmailChannel.Smtp : EmailChannel.MailChimp)
             }
         };
     }
@@ -155,7 +167,56 @@ public partial class EmailMarketingService(
 
             var mcResult = await SendViaMailChimpAsync(campaign, ct);
             campaign.IsSuccess = mcResult.IsSuccess;
-            campaign.StatusNote = mcResult.Note;
+            campaign.StatusNote = TruncateStatusNote(mcResult.Note);
+        }
+        else if (model.Channel == EmailChannel.Brevo)
+        {
+            if (!_brevo.IsConfigured)
+            {
+                campaign.IsSuccess = false;
+                campaign.StatusNote = "Chưa cấu hình Brevo API Key (Brevo__ApiKey).";
+                db.EmailCampaigns.Add(campaign);
+                await db.SaveChangesAsync(ct);
+                return OperationResult<EmailCampaign>.Fail(campaign.StatusNote);
+            }
+
+            if (string.IsNullOrWhiteSpace(ResolveBrevoFromEmail()))
+            {
+                campaign.IsSuccess = false;
+                campaign.StatusNote = "Chưa cấu hình email người gửi cho Brevo (Brevo__FromEmail hoặc Smtp__FromEmail).";
+                db.EmailCampaigns.Add(campaign);
+                await db.SaveChangesAsync(ct);
+                return OperationResult<EmailCampaign>.Fail(campaign.StatusNote);
+            }
+
+            if (subscribers.Count == 0)
+            {
+                campaign.IsSuccess = false;
+                campaign.StatusNote = "Chưa có người đăng ký nhận tin trong hệ thống.";
+                db.EmailCampaigns.Add(campaign);
+                await db.SaveChangesAsync(ct);
+                return OperationResult<EmailCampaign>.Fail(campaign.StatusNote);
+            }
+
+            var realSubscribers = subscribers
+                .Where(s => !IsPlaceholderDemoEmail(s.Email))
+                .ToList();
+            var skippedDemoCount = subscribers.Count - realSubscribers.Count;
+
+            if (realSubscribers.Count == 0)
+            {
+                campaign.IsSuccess = false;
+                campaign.RecipientCount = 0;
+                campaign.StatusNote = "Chỉ có địa chỉ email mẫu (@example.com) trong danh sách. Vui lòng đăng ký ít nhất 1 email thật ở trang chủ trước khi gửi Brevo API.";
+                db.EmailCampaigns.Add(campaign);
+                await db.SaveChangesAsync(ct);
+                return OperationResult<EmailCampaign>.Fail(campaign.StatusNote);
+            }
+
+            var brevoResult = await SendViaBrevoAsync(campaign, realSubscribers, skippedDemoCount, ct);
+            campaign.IsSuccess = brevoResult.IsSuccess;
+            campaign.StatusNote = TruncateStatusNote(brevoResult.Note);
+            campaign.RecipientCount = brevoResult.SentCount;
         }
         else
         {
@@ -194,10 +255,11 @@ public partial class EmailMarketingService(
 
             var smtpResult = await SendViaSmtpAsync(campaign, realSubscribers, baseUrl, skippedDemoCount, ct);
             campaign.IsSuccess = smtpResult.IsSuccess;
-            campaign.StatusNote = smtpResult.Note;
+            campaign.StatusNote = TruncateStatusNote(smtpResult.Note);
             campaign.RecipientCount = smtpResult.SentCount;
         }
 
+        campaign.StatusNote = TruncateStatusNote(campaign.StatusNote);
         db.EmailCampaigns.Add(campaign);
         await db.SaveChangesAsync(ct);
 
@@ -318,6 +380,110 @@ public partial class EmailMarketingService(
             logger.LogError(ex, "MailChimp send campaign exception.");
             return (false, $"Lỗi kết nối MailChimp: {ex.Message}");
         }
+    }
+
+    private async Task<(bool IsSuccess, int SentCount, string Note)> SendViaBrevoAsync(
+        EmailCampaign campaign,
+        List<NewsletterSubscriber> subscribers,
+        int skippedDemoCount,
+        CancellationToken ct)
+    {
+        var sentCount = 0;
+        var apiKey = _brevo.ApiKey.Trim();
+        var fromEmail = ResolveBrevoFromEmail();
+        var fromName = ResolveBrevoFromName();
+
+        try
+        {
+            foreach (var sub in subscribers)
+            {
+                ct.ThrowIfCancellationRequested();
+
+                using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.brevo.com/v3/smtp/email");
+                request.Headers.TryAddWithoutValidation("api-key", apiKey);
+                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+                var payload = new
+                {
+                    sender = new { name = fromName, email = fromEmail },
+                    to = new[]
+                    {
+                        new
+                        {
+                            email = sub.Email,
+                            name = string.IsNullOrWhiteSpace(sub.FullName) ? null : sub.FullName.Trim()
+                        }
+                    },
+                    subject = campaign.Subject,
+                    htmlContent = campaign.HtmlContent
+                };
+
+                request.Content = new StringContent(
+                    JsonSerializer.Serialize(payload, BrevoJsonOptions),
+                    Encoding.UTF8,
+                    "application/json");
+
+                using var response = await httpClient.SendAsync(request, ct);
+                if (response.IsSuccessStatusCode)
+                {
+                    sentCount++;
+                    continue;
+                }
+
+                var body = await response.Content.ReadAsStringAsync(ct);
+                var errorDetail = ExtractBrevoErrorMessage(body);
+                logger.LogWarning(
+                    "Brevo API send failed for {Email}: {StatusCode} {Body}",
+                    sub.Email,
+                    response.StatusCode,
+                    body);
+
+                return (
+                    sentCount > 0,
+                    sentCount,
+                    TruncateStatusNote($"Brevo API gửi được {sentCount}/{subscribers.Count} email. Lỗi ({(int)response.StatusCode}): {errorDetail}")!);
+            }
+
+            var note = skippedDemoCount > 0
+                ? $"Đã gửi thành công {sentCount}/{subscribers.Count} email thật qua Brevo HTTP API (đã bỏ qua {skippedDemoCount} địa chỉ mẫu @example.com)."
+                : $"Đã gửi thành công {sentCount}/{subscribers.Count} email qua Brevo HTTP API.";
+
+            return (true, sentCount, note);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Brevo API campaign send failed after {SentCount}/{Total} real emails.", sentCount, subscribers.Count);
+            return (
+                sentCount > 0,
+                sentCount,
+                TruncateStatusNote($"Brevo API gửi được {sentCount}/{subscribers.Count} email. Lỗi: {ex.Message}")!);
+        }
+    }
+
+    private static string ExtractBrevoErrorMessage(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+            return "Không rõ chi tiết lỗi.";
+
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            var root = doc.RootElement;
+            var code = root.TryGetProperty("code", out var codeProp) ? codeProp.GetString() : null;
+            var message = root.TryGetProperty("message", out var msgProp) ? msgProp.GetString() : null;
+
+            if (!string.IsNullOrWhiteSpace(code) && !string.IsNullOrWhiteSpace(message))
+                return $"{code}: {message}";
+
+            if (!string.IsNullOrWhiteSpace(message))
+                return message;
+        }
+        catch (JsonException)
+        {
+            // Fallback to raw text snippet below.
+        }
+
+        return body.Trim();
     }
 
     private async Task<(bool IsSuccess, int SentCount, string Note)> SendViaSmtpAsync(
@@ -449,6 +615,19 @@ public partial class EmailMarketingService(
                     await client.ConnectAsync(socket, host, port, security, connectCts.Token);
                     return;
                 }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    lastError = new TimeoutException(
+                        "Hết thời gian kết nối SMTP (port 587/465 có thể đang bị hosting như Render Free chặn). Hãy chuyển sang kênh Brevo API hoặc MailChimp API.");
+                    if (socket is not null && !client.IsConnected)
+                    {
+                        socket.Dispose();
+                    }
+                    if (client.IsConnected)
+                    {
+                        try { await client.DisconnectAsync(false, CancellationToken.None); } catch { }
+                    }
+                }
                 catch (Exception ex)
                 {
                     lastError = ex;
@@ -559,6 +738,41 @@ public partial class EmailMarketingService(
 
     [GeneratedRegex(@"(?<prefix><img\b[^>]*?\bsrc\s*=\s*)(?<quote>[""'])(?<src>[^""']+)\k<quote>", RegexOptions.IgnoreCase)]
     private static partial Regex ImgSrcRegex();
+
+    private string ResolveBrevoFromEmail()
+    {
+        if (!string.IsNullOrWhiteSpace(_brevo.FromEmail))
+            return _brevo.FromEmail.Trim();
+
+        if (!string.IsNullOrWhiteSpace(_smtp.FromEmail))
+            return _smtp.FromEmail.Trim();
+
+        if (!string.IsNullOrWhiteSpace(_smtp.Username))
+            return _smtp.Username.Trim();
+
+        return string.Empty;
+    }
+
+    private string ResolveBrevoFromName()
+    {
+        if (!string.IsNullOrWhiteSpace(_brevo.FromName))
+            return _brevo.FromName.Trim();
+
+        if (!string.IsNullOrWhiteSpace(_smtp.FromName))
+            return _smtp.FromName.Trim();
+
+        return "NovaStore";
+    }
+
+    private static string? TruncateStatusNote(string? note)
+    {
+        if (string.IsNullOrEmpty(note) || note.Length <= MaxStatusNoteLength)
+            return note;
+
+        return note[..(MaxStatusNoteLength - 3)] + "...";
+    }
+
+    private const int MaxStatusNoteLength = 500;
 
     private AuthenticationHeaderValue BuildMailChimpAuth()
     {

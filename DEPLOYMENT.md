@@ -55,6 +55,8 @@ docker compose up --build
 5. Đặt Health Check Path = `/health`.
 
 > **Lưu ý về ổ đĩa ephemeral trên Render Free:** Khi container khởi động lại hoặc redeploy mới, tệp SQLite trong `/app/data/novastore.db` sẽ được tạo và seed lại dữ liệu mẫu tự động. Khi cần lưu dữ liệu bền vững vĩnh viễn trên Render, gắn Persistent Disk vào `/app/data` (gói trả phí) hoặc đổi `Database__Provider=SqlServer` trỏ tới SQL Server cloud.
+>
+> **Lưu ý về gửi Email trên Render Free:** Render Free chặn kết nối SMTP đi ra ở các port `25`, `465` và `587`, vì vậy trên Render Free hãy dùng **Brevo HTTP API** (`Brevo__ApiKey` — miễn phí 300 email/ngày, gửi qua HTTPS port `443`) hoặc **MailChimp API** thay cho Gmail SMTP.
 
 ### Azure App Service
 1. Tạo Web App (.NET 10 Linux hoặc Container) + Azure SQL Database.
@@ -75,7 +77,8 @@ docker compose up --build
 | `PayPal__ClientId` / `PayPal__ClientSecret` | Tùy chọn | Khóa REST v2 Sandbox (`PayPal__Mode=Sandbox`) |
 | `Stripe__PublishableKey` / `Stripe__SecretKey` | Tùy chọn | Khóa Stripe Test/Live |
 | `MailChimp__ApiKey` / `MailChimp__ServerPrefix` / `MailChimp__AudienceId` | Tùy chọn | Khóa MailChimp API v3 |
-| `Smtp__Host` / `Smtp__Port` / `Smtp__Username` / `Smtp__Password` / `Smtp__FromEmail` | Tùy chọn | App Password Gmail SMTP |
+| `Brevo__ApiKey` / `Brevo__FromEmail` / `Brevo__FromName` | Khuyến nghị (Render Free) | Khóa Brevo HTTP API v3 (`xkeysib-...`) gửi email qua HTTPS 443 |
+| `Smtp__Host` / `Smtp__Port` / `Smtp__Username` / `Smtp__Password` / `Smtp__FromEmail` | Tùy chọn | App Password Gmail SMTP (dùng cho Local/VPS; Render Free chặn port 465/587) |
 | `LiveChat__TawkPropertyId` / `LiveChat__TawkWidgetId` | Tùy chọn | Tawk.to Live Chat |
 | `LiveChat__FacebookPageId` | Tùy chọn | Facebook Page ID (số) để hiện nút Messenger |
 | `LiveChat__ZaloOaId` / `LiveChat__ZaloPhone` | Tùy chọn | Zalo OA ID hoặc SĐT Zalo thật |
