@@ -43,6 +43,13 @@ public class GlobalExceptionMiddleware(
                 return;
             }
 
+            if (context.Request.Path.StartsWithSegments("/Error", StringComparison.OrdinalIgnoreCase))
+            {
+                context.Response.ContentType = "text/plain; charset=utf-8";
+                await context.Response.WriteAsync("Đã xảy ra lỗi hệ thống (500). Vui lòng thử lại sau.");
+                return;
+            }
+
             context.Response.Redirect("/Error/500");
         }
     }

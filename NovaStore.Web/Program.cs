@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 using NovaStore.Application.Options;
 using NovaStore.Domain.Entities;
@@ -134,9 +136,31 @@ using (var scope = app.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<NovaStoreDbContext>();
             var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>();
-            if (db.Database.IsSqlite() || db.Database.IsNpgsql())
+            if (db.Database.IsSqlite())
             {
                 await db.Database.EnsureCreatedAsync();
+            }
+            else if (db.Database.IsNpgsql())
+            {
+                bool appTablesExist;
+                await db.Database.OpenConnectionAsync();
+                try
+                {
+                    await using var cmd = db.Database.GetDbConnection().CreateCommand();
+                    cmd.CommandText = "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'AppUsers');";
+                    appTablesExist = await cmd.ExecuteScalarAsync() is true;
+                }
+                finally
+                {
+                    await db.Database.CloseConnectionAsync();
+                }
+
+                if (!appTablesExist)
+                {
+                    var creator = db.GetService<IRelationalDatabaseCreator>();
+                    await creator.CreateTablesAsync();
+                    logger.LogInformation("Created PostgreSQL tables in public schema.");
+                }
             }
             else
             {
@@ -146,7 +170,7 @@ using (var scope = app.Services.CreateScope())
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Database auto-migration/seeding failed on startup. Check DefaultConnection and SQL Server availability.");
+            logger.LogError(ex, "Database auto-migration/seeding failed on startup. Check DefaultConnection and database availability.");
         }
     }
 }
