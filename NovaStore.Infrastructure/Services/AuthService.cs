@@ -94,7 +94,9 @@ public class AuthService(
         user.FullName = model.FullName.Trim();
         user.Phone = model.Phone?.Trim();
         user.Address = model.Address?.Trim();
-        user.DateOfBirth = model.DateOfBirth;
+        user.DateOfBirth = model.DateOfBirth.HasValue
+            ? DateTime.SpecifyKind(model.DateOfBirth.Value.Date, DateTimeKind.Utc)
+            : null;
         if (!string.IsNullOrWhiteSpace(newAvatarUrl))
         {
             user.AvatarUrl = newAvatarUrl;

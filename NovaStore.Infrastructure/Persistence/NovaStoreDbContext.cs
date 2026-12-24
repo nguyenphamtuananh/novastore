@@ -19,7 +19,7 @@ public class NovaStoreDbContext(DbContextOptions<NovaStoreDbContext> options) : 
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(NovaStoreDbContext).Assembly);
 
-        if (Database.IsSqlite())
+        if (Database.IsSqlite() || Database.IsNpgsql())
         {
             foreach (var entityType in modelBuilder.Model.GetEntityTypes())
             {
@@ -31,6 +31,12 @@ public class NovaStoreDbContext(DbContextOptions<NovaStoreDbContext> options) : 
                     }
                 }
             }
+        }
+
+        if (Database.IsNpgsql())
+        {
+            modelBuilder.Entity<Product>().ToTable("Products", t =>
+                t.HasCheckConstraint("CK_Products_DiscountPercent", "\"DiscountPercent\" >= 0 AND \"DiscountPercent\" <= 90"));
         }
     }
 }

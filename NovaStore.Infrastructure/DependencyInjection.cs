@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using NovaStore.Application.Interfaces;
 using NovaStore.Application.Options;
 using NovaStore.Domain.Entities;
@@ -33,7 +34,11 @@ public static class DependencyInjection
 
         services.AddDbContext<NovaStoreDbContext>(options =>
         {
-            if (string.Equals(provider, "Sqlite", StringComparison.OrdinalIgnoreCase))
+            if (IsPostgreSqlProvider(provider, connectionString))
+            {
+                options.UseNpgsql(BuildNpgsqlConnectionString(connectionString));
+            }
+            else if (string.Equals(provider, "Sqlite", StringComparison.OrdinalIgnoreCase))
             {
                 EnsureSqliteDirectoryExists(connectionString);
                 options.UseSqlite(connectionString);
@@ -69,6 +74,112 @@ public static class DependencyInjection
         });
 
         return services;
+    }
+
+    private static bool IsPostgreSqlProvider(string provider, string connectionString)
+    {
+        return provider.Equals("PostgreSQL", StringComparison.OrdinalIgnoreCase)
+               || provider.Equals("Postgres", StringComparison.OrdinalIgnoreCase)
+               || provider.Equals("Npgsql", StringComparison.OrdinalIgnoreCase)
+               || provider.Equals("Supabase", StringComparison.OrdinalIgnoreCase)
+               || connectionString.TrimStart().StartsWith("postgres://", StringComparison.OrdinalIgnoreCase)
+               || connectionString.TrimStart().StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string BuildNpgsqlConnectionString(string rawConnectionString)
+    {
+        var trimmed = rawConnectionString.Trim();
+        NpgsqlConnectionStringBuilder builder;
+
+        if (trimmed.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+        {
+            var uri = new Uri(trimmed);
+            var userInfo = uri.UserInfo;
+            var colonIdx = userInfo.IndexOf(':');
+            var username = colonIdx >= 0 ? Uri.UnescapeDataString(userInfo[..colonIdx]) : Uri.UnescapeDataString(userInfo);
+            var password = colonIdx >= 0 ? Uri.UnescapeDataString(userInfo[(colonIdx + 1)..]) : string.Empty;
+            var dbPath = uri.AbsolutePath.Trim('/');
+
+            builder = new NpgsqlConnectionStringBuilder
+            {
+                Host = uri.Host,
+                Port = uri.Port > 0 ? uri.Port : 5432,
+                Database = string.IsNullOrWhiteSpace(dbPath) ? "postgres" : Uri.UnescapeDataString(dbPath),
+                Username = username,
+                Password = password,
+                SslMode = SslMode.Require
+            };
+
+            if (!string.IsNullOrWhiteSpace(uri.Query))
+            {
+                var pairs = uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries);
+                foreach (var pair in pairs)
+                {
+                    var eqIdx = pair.IndexOf('=');
+                    if (eqIdx <= 0) continue;
+                    var key = Uri.UnescapeDataString(pair[..eqIdx]).Trim();
+                    var val = Uri.UnescapeDataString(pair[(eqIdx + 1)..]).Trim();
+                    if (key.Equals("sslmode", StringComparison.OrdinalIgnoreCase) &&
+                        TryParseSslMode(val, out var sslMode))
+                    {
+                        builder.SslMode = sslMode;
+                    }
+                }
+            }
+        }
+        else
+        {
+            builder = new NpgsqlConnectionStringBuilder(trimmed);
+            if ((builder.Host?.Contains("supabase", StringComparison.OrdinalIgnoreCase) ?? false) &&
+                builder.SslMode == SslMode.Prefer)
+            {
+                builder.SslMode = SslMode.Require;
+            }
+        }
+
+        builder.Pooling = true;
+        builder.KeepAlive = 30;
+        builder.Timeout = 30;
+        builder.CommandTimeout = 30;
+
+        if (builder.Port == 6543)
+        {
+            builder.NoResetOnClose = true;
+            builder.MaxAutoPrepare = 0;
+        }
+
+        return builder.ConnectionString;
+    }
+
+    private static bool TryParseSslMode(string value, out SslMode sslMode)
+    {
+        switch (value.ToLowerInvariant())
+        {
+            case "disable":
+                sslMode = SslMode.Disable;
+                return true;
+            case "allow":
+                sslMode = SslMode.Allow;
+                return true;
+            case "prefer":
+                sslMode = SslMode.Prefer;
+                return true;
+            case "require":
+                sslMode = SslMode.Require;
+                return true;
+            case "verify-ca":
+            case "verifyca":
+                sslMode = SslMode.VerifyCA;
+                return true;
+            case "verify-full":
+            case "verifyfull":
+                sslMode = SslMode.VerifyFull;
+                return true;
+            default:
+                sslMode = SslMode.Require;
+                return false;
+        }
     }
 
     private static void EnsureSqliteDirectoryExists(string connectionString)

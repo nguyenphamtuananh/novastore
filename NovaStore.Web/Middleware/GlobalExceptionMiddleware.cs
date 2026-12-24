@@ -60,12 +60,12 @@ public class DatabaseHealthCheck(IServiceScopeFactory scopeFactory) : IHealthChe
             var db = scope.ServiceProvider.GetRequiredService<NovaStoreDbContext>();
             var canConnect = await db.Database.CanConnectAsync(cancellationToken);
             return canConnect
-                ? HealthCheckResult.Healthy("SQL Server reachable.")
-                : HealthCheckResult.Unhealthy("Cannot connect to SQL Server.");
+                ? HealthCheckResult.Healthy("Database reachable.")
+                : HealthCheckResult.Unhealthy("Cannot connect to database.");
         }
         catch (Exception ex)
         {
-            return HealthCheckResult.Unhealthy("SQL Server health check error.", ex);
+            return HealthCheckResult.Unhealthy("Database health check error.", ex);
         }
     }
 }

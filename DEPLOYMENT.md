@@ -43,18 +43,19 @@ docker compose up --build
 ---
 
 ## 4. Triển khai lên Render.com / Railway (Docker) hoặc Azure App Service
-### Render.com / Railway (Miễn phí 100% với SQLite tích hợp)
+### Render.com / Railway (Miễn phí 100% với PostgreSQL / Supabase — dữ liệu bền vững)
 1. Đẩy mã nguồn lên GitHub (`.gitignore` đã chặn `.env` và `appsettings.Production.json`).
 2. Tạo **Web Service** mới -> chọn runtime **Docker** (dùng `Dockerfile` ở thư mục gốc).
-3. Nếu chưa có SQL Server ngoài (Azure SQL / VPS / MonsterASP.NET), hãy dùng chế độ **SQLite tích hợp sẵn** (mặc định code vẫn dùng `SqlServer` khi không set `Database__Provider`):
+3. Khuyên dùng **PostgreSQL (Supabase Free)** để **không mất dữ liệu khi redeploy** (mặc định code vẫn dùng `SqlServer` khi không set `Database__Provider`):
    - `ASPNETCORE_ENVIRONMENT` = `Production`
-   - `Database__Provider` = `Sqlite`
-   - `ConnectionStrings__DefaultConnection` = `Data Source=/app/data/novastore.db`
+   - `Database__Provider` = `PostgreSQL`
+   - `ConnectionStrings__DefaultConnection` = URI **Session Pooler** của Supabase (`postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require` — tương thích IPv4 trên Render Free; không dùng Direct Connection)
    - `Database__AutoMigrateAndSeed` = `true`
+   - *(Tùy chọn thử nhanh cục bộ/ephemeral: đặt `Database__Provider=Sqlite` và `ConnectionStrings__DefaultConnection=Data Source=/app/data/novastore.db`.)*
 4. Render tự truyền biến `PORT`, `Dockerfile` đã tự bind `0.0.0.0:${PORT}`.
 5. Đặt Health Check Path = `/health`.
 
-> **Lưu ý về ổ đĩa ephemeral trên Render Free:** Khi container khởi động lại hoặc redeploy mới, tệp SQLite trong `/app/data/novastore.db` sẽ được tạo và seed lại dữ liệu mẫu tự động. Khi cần lưu dữ liệu bền vững vĩnh viễn trên Render, gắn Persistent Disk vào `/app/data` (gói trả phí) hoặc đổi `Database__Provider=SqlServer` trỏ tới SQL Server cloud.
+> **Lưu ý về ổ đĩa ephemeral trên Render Free:** Nếu dùng SQLite trong container (`/app/data/novastore.db`), tệp DB sẽ bị reset mỗi lần redeploy. Dùng **PostgreSQL (Supabase)** hoặc SQL Server cloud để lưu dữ liệu bền vững vĩnh viễn.
 >
 > **Lưu ý về gửi Email trên Render Free:** Render Free chặn kết nối SMTP đi ra ở các port `25`, `465` và `587`, vì vậy trên Render Free hãy dùng **Brevo HTTP API** (`Brevo__ApiKey` — miễn phí 300 email/ngày, gửi qua HTTPS port `443`) hoặc **MailChimp API** thay cho Gmail SMTP.
 

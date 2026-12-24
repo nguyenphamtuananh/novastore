@@ -134,7 +134,7 @@ using (var scope = app.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<NovaStoreDbContext>();
             var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<AppUser>>();
-            if (db.Database.IsSqlite())
+            if (db.Database.IsSqlite() || db.Database.IsNpgsql())
             {
                 await db.Database.EnsureCreatedAsync();
             }
