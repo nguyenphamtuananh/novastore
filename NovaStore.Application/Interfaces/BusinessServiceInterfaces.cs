@@ -58,6 +58,8 @@ public interface IEmailMarketingService
     Task<NewsletterSubscribeResult> SubscribeAsync(NewsletterSubscribeRequest request, CancellationToken ct = default);
     Task<MarketingDashboardViewModel> GetDashboardAsync(CancellationToken ct = default);
     Task<OperationResult<EmailCampaign>> SendCampaignAsync(SendCampaignViewModel model, string baseUrl, CancellationToken ct = default);
+    Task<OperationResult<EmailCampaign>> SaveDraftToMailChimpAsync(SendCampaignViewModel model, string baseUrl, CancellationToken ct = default);
+    Task<OperationResult> SyncBuiltInTemplatesToMailChimpAsync(string baseUrl, CancellationToken ct = default);
 }
 
 public interface IFileStorageService

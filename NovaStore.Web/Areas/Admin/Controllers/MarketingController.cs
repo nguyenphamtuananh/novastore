@@ -45,4 +45,32 @@ public class MarketingController(
 
         return RedirectToAction(nameof(Index));
     }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveMailChimpDraft([Bind(Prefix = "NewCampaign")] SendCampaignViewModel newCampaign, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            var dashboard = await marketingService.GetDashboardAsync(ct);
+            dashboard.NewCampaign = newCampaign;
+            ViewData["Title"] = "Email Marketing & Chiến dịch";
+            return View("Index", dashboard);
+        }
+
+        var baseUrl = WebRequestHelper.GetBaseUrl(Request, _site);
+        var result = await marketingService.SaveDraftToMailChimpAsync(newCampaign, baseUrl, ct);
+        TempData[result.IsSuccess ? "Success" : "Error"] = result.IsSuccess ? result.Message : result.ErrorMessage;
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SyncTemplatesToMailChimp(CancellationToken ct)
+    {
+        var baseUrl = WebRequestHelper.GetBaseUrl(Request, _site);
+        var result = await marketingService.SyncBuiltInTemplatesToMailChimpAsync(baseUrl, ct);
+        TempData[result.IsSuccess ? "Success" : "Error"] = result.IsSuccess ? result.Message : result.ErrorMessage;
+        return RedirectToAction(nameof(Index));
+    }
 }

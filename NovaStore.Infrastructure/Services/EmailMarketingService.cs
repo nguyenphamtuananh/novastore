@@ -309,15 +309,155 @@ public partial class EmailMarketingService(
         }
     }
 
+    public async Task<OperationResult<EmailCampaign>> SaveDraftToMailChimpAsync(
+        SendCampaignViewModel model,
+        string baseUrl,
+        CancellationToken ct = default)
+    {
+        var validation = EmailCampaignValidator.Validate(model);
+        if (!validation.IsSuccess)
+            return OperationResult<EmailCampaign>.Fail(validation.ErrorMessage!);
+
+        if (!_mailChimp.IsConfigured)
+            return OperationResult<EmailCampaign>.Fail("Chưa cấu hình MailChimp API Key / ServerPrefix / AudienceId.");
+
+        var absoluteHtml = SeoHelper.RewriteHtmlRelativeLinks(model.HtmlContent, baseUrl);
+        var title = model.Title.Trim();
+        var subject = model.Subject.Trim();
+        var previewText = model.PreviewText?.Trim();
+
+        var draftResult = await CreateMailChimpCampaignWithContentAsync(title, subject, previewText, absoluteHtml, ct);
+        if (!draftResult.IsSuccess)
+            return OperationResult<EmailCampaign>.Fail(draftResult.Note);
+
+        var templateSaved = await TryCreateMailChimpTemplateAsync(title, absoluteHtml, ct);
+        var note = templateSaved
+            ? $"Đã lưu nháp lên MailChimp (ID: {draftResult.CampaignId}) ở mục Campaigns → All campaigns và đồng bộ vào Email templates."
+            : $"Đã lưu nháp lên MailChimp (ID: {draftResult.CampaignId}) ở mục Campaigns → All campaigns.";
+
+        var campaign = new EmailCampaign
+        {
+            Title = title,
+            Subject = subject,
+            PreviewText = previewText,
+            HtmlContent = absoluteHtml,
+            Channel = EmailChannel.MailChimp,
+            RecipientCount = 0,
+            IsSuccess = true,
+            StatusNote = TruncateStatusNote(note),
+            SentAt = DateTime.UtcNow
+        };
+
+        db.EmailCampaigns.Add(campaign);
+        await db.SaveChangesAsync(ct);
+        return OperationResult<EmailCampaign>.Ok(campaign, campaign.StatusNote);
+    }
+
+    public async Task<OperationResult> SyncBuiltInTemplatesToMailChimpAsync(
+        string baseUrl,
+        CancellationToken ct = default)
+    {
+        if (!_mailChimp.IsConfigured)
+            return OperationResult.Fail("Chưa cấu hình MailChimp API Key / ServerPrefix / AudienceId.");
+
+        var existingDraftTitles = await GetExistingMailChimpDraftTitlesAsync(ct);
+        var createdDrafts = 0;
+        var skippedDrafts = 0;
+        var createdTemplates = 0;
+        string? firstError = null;
+
+        foreach (var tpl in EmailTemplateCatalog.Templates)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            if (existingDraftTitles.Contains(tpl.Title))
+            {
+                skippedDrafts++;
+                continue;
+            }
+
+            var absoluteHtml = SeoHelper.RewriteHtmlRelativeLinks(tpl.HtmlContent, baseUrl);
+            var draftResult = await CreateMailChimpCampaignWithContentAsync(
+                tpl.Title,
+                tpl.Subject,
+                tpl.PreviewText,
+                absoluteHtml,
+                ct);
+
+            if (!draftResult.IsSuccess)
+            {
+                firstError ??= draftResult.Note;
+                continue;
+            }
+
+            createdDrafts++;
+            if (await TryCreateMailChimpTemplateAsync(tpl.Title, absoluteHtml, ct))
+            {
+                createdTemplates++;
+            }
+        }
+
+        if (createdDrafts == 0 && skippedDrafts == 0)
+            return OperationResult.Fail(firstError ?? "Không thể đẩy mẫu lên MailChimp.");
+
+        var parts = new List<string>
+        {
+            $"Đã tạo {createdDrafts} chiến dịch nháp trên MailChimp (mục Campaigns → All campaigns)"
+        };
+        if (skippedDrafts > 0)
+            parts.Add($"bỏ qua {skippedDrafts} mẫu đã có sẵn");
+        if (createdTemplates > 0)
+            parts.Add($"lưu thêm {createdTemplates} mẫu vào Email templates");
+
+        return OperationResult.Ok(string.Join(", ", parts) + ".");
+    }
+
     private async Task<(bool IsSuccess, string Note)> SendViaMailChimpAsync(
         EmailCampaign campaign,
         CancellationToken ct)
     {
         try
         {
-            var apiBase = $"https://{_mailChimp.ServerPrefix.Trim()}.api.mailchimp.com/3.0";
+            var draftResult = await CreateMailChimpCampaignWithContentAsync(
+                campaign.Title,
+                campaign.Subject,
+                campaign.PreviewText,
+                campaign.HtmlContent,
+                ct);
 
-            // 1. Create campaign
+            if (!draftResult.IsSuccess || string.IsNullOrWhiteSpace(draftResult.CampaignId))
+                return (false, draftResult.Note);
+
+            var apiBase = $"https://{_mailChimp.ServerPrefix.Trim()}.api.mailchimp.com/3.0";
+            using var sendReq = new HttpRequestMessage(HttpMethod.Post, $"{apiBase}/campaigns/{draftResult.CampaignId}/actions/send");
+            sendReq.Headers.Authorization = BuildMailChimpAuth();
+            using var sendResp = await httpClient.SendAsync(sendReq, ct);
+            if (!sendResp.IsSuccessStatusCode)
+            {
+                var sendBody = await sendResp.Content.ReadAsStringAsync(ct);
+                var detail = ExtractMailChimpErrorDetail(sendBody);
+                return (false, $"MailChimp gửi chiến dịch lỗi ({(int)sendResp.StatusCode}): {detail}");
+            }
+
+            return (true, $"Đã gửi thành công qua MailChimp API (ID: {draftResult.CampaignId}).");
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "MailChimp send campaign exception.");
+            return (false, $"Lỗi kết nối MailChimp: {ex.Message}");
+        }
+    }
+
+    private async Task<(bool IsSuccess, string? CampaignId, string Note)> CreateMailChimpCampaignWithContentAsync(
+        string title,
+        string subject,
+        string? previewText,
+        string absoluteHtml,
+        CancellationToken ct)
+    {
+        try
+        {
+            var apiBase = $"https://{_mailChimp.ServerPrefix.Trim()}.api.mailchimp.com/3.0";
             var createPayload = new
             {
                 type = "regular",
@@ -327,11 +467,11 @@ public partial class EmailMarketingService(
                 },
                 settings = new
                 {
-                    subject_line = campaign.Subject,
-                    preview_text = campaign.PreviewText ?? string.Empty,
-                    title = campaign.Title,
-                    from_name = string.IsNullOrWhiteSpace(_mailChimp.FromName) ? "NovaStore" : _mailChimp.FromName,
-                    reply_to = string.IsNullOrWhiteSpace(_mailChimp.ReplyTo) ? _smtp.FromEmail : _mailChimp.ReplyTo
+                    subject_line = subject,
+                    preview_text = previewText ?? string.Empty,
+                    title = title,
+                    from_name = string.IsNullOrWhiteSpace(_mailChimp.FromName) ? "NovaStore" : _mailChimp.FromName.Trim(),
+                    reply_to = ResolveMailChimpReplyTo()
                 }
             };
 
@@ -343,43 +483,146 @@ public partial class EmailMarketingService(
             var createBody = await createResp.Content.ReadAsStringAsync(ct);
             if (!createResp.IsSuccessStatusCode)
             {
+                var detail = ExtractMailChimpErrorDetail(createBody);
                 logger.LogWarning("MailChimp create campaign failed: {Status} {Body}", createResp.StatusCode, createBody);
-                return (false, $"MailChimp tạo chiến dịch lỗi ({(int)createResp.StatusCode}).");
+                return (false, null, $"MailChimp tạo chiến dịch lỗi ({(int)createResp.StatusCode}): {detail}");
             }
 
             using var doc = JsonDocument.Parse(createBody);
             var campaignId = doc.RootElement.GetProperty("id").GetString();
 
-            // 2. Set HTML content
             using var contentReq = new HttpRequestMessage(HttpMethod.Put, $"{apiBase}/campaigns/{campaignId}/content");
             contentReq.Headers.Authorization = BuildMailChimpAuth();
             contentReq.Content = new StringContent(
-                JsonSerializer.Serialize(new { html = campaign.HtmlContent }),
+                JsonSerializer.Serialize(new { html = absoluteHtml }),
                 Encoding.UTF8,
                 "application/json");
 
             using var contentResp = await httpClient.SendAsync(contentReq, ct);
             if (!contentResp.IsSuccessStatusCode)
             {
-                return (false, $"MailChimp cập nhật nội dung lỗi ({(int)contentResp.StatusCode}).");
+                var contentBody = await contentResp.Content.ReadAsStringAsync(ct);
+                var detail = ExtractMailChimpErrorDetail(contentBody);
+                logger.LogWarning("MailChimp set content failed: {Status} {Body}", contentResp.StatusCode, contentBody);
+                return (false, campaignId, $"MailChimp cập nhật nội dung lỗi ({(int)contentResp.StatusCode}): {detail}");
             }
 
-            // 3. Send campaign
-            using var sendReq = new HttpRequestMessage(HttpMethod.Post, $"{apiBase}/campaigns/{campaignId}/actions/send");
-            sendReq.Headers.Authorization = BuildMailChimpAuth();
-            using var sendResp = await httpClient.SendAsync(sendReq, ct);
-            if (!sendResp.IsSuccessStatusCode)
-            {
-                return (false, $"MailChimp gửi chiến dịch lỗi ({(int)sendResp.StatusCode}).");
-            }
-
-            return (true, $"Đã gửi thành công qua MailChimp API (ID: {campaignId}).");
+            return (true, campaignId, "OK");
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "MailChimp send campaign exception.");
-            return (false, $"Lỗi kết nối MailChimp: {ex.Message}");
+            logger.LogError(ex, "MailChimp create campaign with content exception.");
+            return (false, null, $"Lỗi kết nối MailChimp: {ex.Message}");
         }
+    }
+
+    private async Task<bool> TryCreateMailChimpTemplateAsync(string name, string absoluteHtml, CancellationToken ct)
+    {
+        try
+        {
+            var apiBase = $"https://{_mailChimp.ServerPrefix.Trim()}.api.mailchimp.com/3.0";
+            using var req = new HttpRequestMessage(HttpMethod.Post, $"{apiBase}/templates");
+            req.Headers.Authorization = BuildMailChimpAuth();
+            req.Content = new StringContent(
+                JsonSerializer.Serialize(new { name, html = absoluteHtml }),
+                Encoding.UTF8,
+                "application/json");
+
+            using var resp = await httpClient.SendAsync(req, ct);
+            if (resp.IsSuccessStatusCode)
+                return true;
+
+            var body = await resp.Content.ReadAsStringAsync(ct);
+            logger.LogInformation("MailChimp template save skipped ({StatusCode}): {Body}", resp.StatusCode, body);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            logger.LogInformation(ex, "MailChimp template save exception (best-effort).");
+            return false;
+        }
+    }
+
+    private async Task<HashSet<string>> GetExistingMailChimpDraftTitlesAsync(CancellationToken ct)
+    {
+        var titles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var apiBase = $"https://{_mailChimp.ServerPrefix.Trim()}.api.mailchimp.com/3.0";
+            using var req = new HttpRequestMessage(HttpMethod.Get, $"{apiBase}/campaigns?count=100&status=save");
+            req.Headers.Authorization = BuildMailChimpAuth();
+
+            using var resp = await httpClient.SendAsync(req, ct);
+            if (!resp.IsSuccessStatusCode)
+                return titles;
+
+            var body = await resp.Content.ReadAsStringAsync(ct);
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.TryGetProperty("campaigns", out var campaignsProp) &&
+                campaignsProp.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in campaignsProp.EnumerateArray())
+                {
+                    if (item.TryGetProperty("settings", out var settings) &&
+                        settings.TryGetProperty("title", out var titleProp))
+                    {
+                        var title = titleProp.GetString();
+                        if (!string.IsNullOrWhiteSpace(title))
+                            titles.Add(title.Trim());
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogInformation(ex, "Could not list existing MailChimp drafts (continuing without dedupe).");
+        }
+
+        return titles;
+    }
+
+    private string ResolveMailChimpReplyTo()
+    {
+        if (!string.IsNullOrWhiteSpace(_mailChimp.ReplyTo))
+            return _mailChimp.ReplyTo.Trim();
+
+        if (!string.IsNullOrWhiteSpace(_brevo.FromEmail))
+            return _brevo.FromEmail.Trim();
+
+        if (!string.IsNullOrWhiteSpace(_smtp.FromEmail))
+            return _smtp.FromEmail.Trim();
+
+        if (!string.IsNullOrWhiteSpace(_smtp.Username))
+            return _smtp.Username.Trim();
+
+        return "contact@novastore.vn";
+    }
+
+    private static string ExtractMailChimpErrorDetail(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+            return "Không rõ chi tiết lỗi.";
+
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            var root = doc.RootElement;
+            var title = root.TryGetProperty("title", out var titleProp) ? titleProp.GetString() : null;
+            var detail = root.TryGetProperty("detail", out var detailProp) ? detailProp.GetString() : null;
+
+            if (!string.IsNullOrWhiteSpace(title) && !string.IsNullOrWhiteSpace(detail))
+                return $"{title}: {detail}";
+            if (!string.IsNullOrWhiteSpace(detail))
+                return detail;
+            if (!string.IsNullOrWhiteSpace(title))
+                return title;
+        }
+        catch (JsonException)
+        {
+            // Fallback below.
+        }
+
+        return body.Trim();
     }
 
     private async Task<(bool IsSuccess, int SentCount, string Note)> SendViaBrevoAsync(
