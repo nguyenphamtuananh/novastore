@@ -19,7 +19,7 @@ public class HomeController(
             Request,
             _site,
             "Cửa hàng Thiết bị & Phụ kiện Công nghệ chính hãng",
-            "NovaStore cung cấp laptop, bàn phím cơ, chuột gaming, tai nghe chống ồn và màn hình 4K chính hãng với giá ưu đãi, bảo hành uy tín và giao hàng nhanh toàn quốc.",
+            "NovaStore cung cấp laptop, bàn phím cơ, chuột gaming, tai nghe chống ồn và màn hình 4K chính hãng giá ưu đãi, bảo hành uy tín, giao hàng nhanh toàn quốc.",
             canonicalPath: "/");
 
         return View(model);

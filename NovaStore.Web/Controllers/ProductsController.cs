@@ -1,4 +1,6 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Unicode;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using NovaStore.Application.Helpers;
@@ -12,6 +14,18 @@ public class ProductsController(
     IProductService productService,
     IOptions<SiteSettingsOptions> siteSettings) : Controller
 {
+    private static readonly JsonSerializerOptions JsonLdOptions = new()
+    {
+        Encoder = JavaScriptEncoder.Create(
+            UnicodeRanges.BasicLatin,
+            UnicodeRanges.Latin1Supplement,
+            UnicodeRanges.LatinExtendedA,
+            UnicodeRanges.LatinExtendedB,
+            UnicodeRanges.LatinExtendedAdditional,
+            UnicodeRanges.GeneralPunctuation,
+            UnicodeRanges.CurrencySymbols)
+    };
+
     private readonly SiteSettingsOptions _site = siteSettings.Value;
 
     [HttpGet("/san-pham")]
@@ -102,7 +116,7 @@ public class ProductsController(
             ogImagePath: p.ImageUrl,
             ogType: "product",
             canonicalPath: $"/san-pham/{p.Slug}",
-            jsonLd: JsonSerializer.Serialize(jsonLdObj));
+            jsonLd: JsonSerializer.Serialize(jsonLdObj, JsonLdOptions));
 
         return View("Detail", model);
     }

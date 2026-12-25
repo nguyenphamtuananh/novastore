@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Encodings.Web;
+using System.Text.Unicode;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -53,6 +55,16 @@ builder.Services.AddScoped<ISessionCartService, SessionCartService>();
 
 // MVC
 builder.Services.AddControllersWithViews();
+
+// Allow Vietnamese UTF-8 characters to render directly in HTML / meta tags while preserving strict XSS escaping
+builder.Services.AddSingleton(HtmlEncoder.Create(
+    UnicodeRanges.BasicLatin,
+    UnicodeRanges.Latin1Supplement,
+    UnicodeRanges.LatinExtendedA,
+    UnicodeRanges.LatinExtendedB,
+    UnicodeRanges.LatinExtendedAdditional,
+    UnicodeRanges.GeneralPunctuation,
+    UnicodeRanges.CurrencySymbols));
 
 // Session (for shopping cart & temporary checkout context)
 var cookieSecurePolicy = builder.Environment.IsDevelopment()
