@@ -37,7 +37,15 @@ else
                                 <span class="badge @(o.PaymentStatus == PaymentStatus.Paid ? "bg-success" : o.PaymentStatus == PaymentStatus.Failed ? "bg-danger" : "bg-warning text-dark")">@o.PaymentStatus</span>
                             </td>
                             <td><span class="badge bg-primary-subtle text-primary">@o.OrderStatus</span></td>
-                            <td class="text-end fw-bold text-danger">@o.TotalAmount.ToString("N0")đ</td>
+                            <td class="text-end">
+                                <div class="fw-bold text-danger">@o.TotalAmount.ToString("N0")đ</div>
+                                @if (o.DiscountAmount > 0)
+                                {
+                                    <div class="badge bg-success-subtle text-success mt-1" style="font-size: 0.7rem;">
+                                        Mã @(o.CouponCode ?? "GIẢM") (-@o.DiscountAmount.ToString("N0")đ)
+                                    </div>
+                                }
+                            </td>
                             <td class="text-end">
                                 <a href="/thanh-toan/hoan-tat/@o.OrderCode" class="btn btn-sm btn-outline-primary">Xem</a>
                             </td>

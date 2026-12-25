@@ -1,5 +1,6 @@
 using System.Text.Json;
 using NovaStore.Application.DTOs;
+using NovaStore.Application.Helpers;
 using NovaStore.Application.ViewModels;
 using NovaStore.Domain.Constants;
 using NovaStore.Domain.Entities;
@@ -12,6 +13,8 @@ public interface ISessionCartService
     void AddItem(Product product, int quantity);
     void UpdateQuantity(int productId, int quantity);
     void RemoveItem(int productId);
+    OperationResult ApplyCoupon(string? couponCode);
+    void RemoveCoupon();
     void Clear();
     void SavePendingCheckout(CheckoutViewModel model);
     CheckoutViewModel? GetPendingCheckout();
@@ -93,6 +96,12 @@ public class SessionCartService(IHttpContextAccessor httpContextAccessor) : ISes
             item.Quantity = item.MaxStock > 0 ? Math.Min(quantity, item.MaxStock) : quantity;
         }
 
+        if (!string.IsNullOrWhiteSpace(cart.CouponCode) &&
+            !OrderDiscountHelper.ValidateCoupon(cart.SubtotalAmount, cart.CouponCode).IsValid)
+        {
+            cart.CouponCode = null;
+        }
+
         SaveCart(cart);
     }
 
@@ -100,6 +109,35 @@ public class SessionCartService(IHttpContextAccessor httpContextAccessor) : ISes
     {
         var cart = GetCart();
         cart.Items.RemoveAll(i => i.ProductId == productId);
+
+        if (!string.IsNullOrWhiteSpace(cart.CouponCode) &&
+            !OrderDiscountHelper.ValidateCoupon(cart.SubtotalAmount, cart.CouponCode).IsValid)
+        {
+            cart.CouponCode = null;
+        }
+
+        SaveCart(cart);
+    }
+
+    public OperationResult ApplyCoupon(string? couponCode)
+    {
+        var cart = GetCart();
+        if (cart.IsEmpty)
+            return OperationResult.Fail("Giỏ hàng đang trống. Vui lòng thêm sản phẩm trước khi áp dụng mã giảm giá.");
+
+        var result = OrderDiscountHelper.ValidateCoupon(cart.SubtotalAmount, couponCode);
+        if (!result.IsValid)
+            return OperationResult.Fail(result.ErrorMessage ?? "Mã giảm giá không hợp lệ.");
+
+        cart.CouponCode = result.AppliedCode;
+        SaveCart(cart);
+        return OperationResult.Ok($"Đã áp dụng mã {result.AppliedCode}: giảm {result.DiscountAmount:N0}đ.");
+    }
+
+    public void RemoveCoupon()
+    {
+        var cart = GetCart();
+        cart.CouponCode = null;
         SaveCart(cart);
     }
 

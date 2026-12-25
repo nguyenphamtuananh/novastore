@@ -71,6 +71,24 @@ public class CartController(
         return RedirectToAction(nameof(Index));
     }
 
+    [HttpPost("/gio-hang/ap-dung-ma")]
+    [ValidateAntiForgeryToken]
+    public IActionResult ApplyCoupon(string? couponCode)
+    {
+        var result = cartService.ApplyCoupon(couponCode);
+        TempData[result.IsSuccess ? "Success" : "Error"] = result.IsSuccess ? result.Message : result.ErrorMessage;
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost("/gio-hang/xoa-ma")]
+    [ValidateAntiForgeryToken]
+    public IActionResult RemoveCoupon()
+    {
+        cartService.RemoveCoupon();
+        TempData["Success"] = "Đã gỡ mã giảm giá khỏi giỏ hàng.";
+        return RedirectToAction(nameof(Index));
+    }
+
     [HttpPost("/gio-hang/xoa-tat-ca")]
     [ValidateAntiForgeryToken]
     public IActionResult Clear()

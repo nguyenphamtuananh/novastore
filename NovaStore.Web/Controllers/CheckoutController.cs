@@ -103,6 +103,7 @@ public class CheckoutController(
             model.PaymentMethod,
             PaymentStatus.Unpaid,
             null,
+            cart.CouponCode,
             ct);
 
         if (!orderResult.IsSuccess || orderResult.Data is null)

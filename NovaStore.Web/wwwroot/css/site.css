@@ -577,6 +577,10 @@ main {
   z-index: 1040;
 }
 
+.ns-float-stack.has-tawk {
+  bottom: 96px;
+}
+
 .ns-float-btn {
   width: 54px;
   height: 54px;
@@ -601,7 +605,7 @@ main {
   position: fixed;
   right: 20px;
   bottom: 86px;
-  width: 330px;
+  width: 340px;
   max-width: calc(100vw - 32px);
   background: #ffffff;
   border-radius: 1rem;
@@ -612,8 +616,29 @@ main {
   display: none;
 }
 
+.ns-demo-chat-box.has-tawk {
+  bottom: 162px;
+}
+
 .ns-demo-chat-box.open {
   display: block;
+}
+
+.ns-chat-quick-btn {
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  transition: all 0.15s ease;
+}
+
+.ns-chat-quick-btn:hover {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
 }
 
 .ns-admin-sidebar {

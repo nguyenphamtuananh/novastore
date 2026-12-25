@@ -13,7 +13,10 @@ public class LiveChatOptions
         IsRealValue(TawkPropertyId) && IsRealValue(TawkWidgetId);
 
     public bool HasMessenger =>
-        IsRealValue(FacebookPageId) && FacebookPageId.All(char.IsDigit) && FacebookPageId.Length >= 5;
+        IsRealValue(FacebookPageId) &&
+        !FacebookPageId.Trim().Contains(' ') &&
+        !FacebookPageId.Trim().Contains('/') &&
+        FacebookPageId.Trim().Length >= 3;
 
     public bool HasZaloOa =>
         IsRealValue(ZaloOaId) && ZaloOaId.All(char.IsDigit) && ZaloOaId.Length >= 5;

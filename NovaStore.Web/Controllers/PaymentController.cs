@@ -162,6 +162,7 @@ public class PaymentController(
             PaymentMethod.PayPal,
             PaymentStatus.Paid,
             capture.CaptureId ?? capture.PayPalOrderId,
+            cart.CouponCode,
             ct);
 
         if (!orderResult.IsSuccess || orderResult.Data is null)

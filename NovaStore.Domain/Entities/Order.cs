@@ -16,6 +16,9 @@ public class Order
     public PaymentStatus PaymentStatus { get; set; } = PaymentStatus.Unpaid;
     public string? TransactionId { get; set; }
     public OrderStatusCode OrderStatus { get; set; } = OrderStatusCode.Pending;
+    public decimal SubtotalAmount { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public string? CouponCode { get; set; }
     public decimal TotalAmount { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

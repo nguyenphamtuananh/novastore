@@ -1,3 +1,5 @@
+using NovaStore.Application.Helpers;
+
 namespace NovaStore.Application.DTOs;
 
 public class CartItemDto
@@ -17,7 +19,13 @@ public class CartItemDto
 public class CartSummaryDto
 {
     public List<CartItemDto> Items { get; set; } = [];
+    public string? CouponCode { get; set; }
     public int TotalQuantity => Items.Sum(i => i.Quantity);
-    public decimal TotalAmount => Items.Sum(i => i.LineTotal);
+    public decimal SubtotalAmount => Items.Sum(i => i.LineTotal);
+    public string? AppliedDiscountCode => OrderDiscountHelper.Evaluate(SubtotalAmount, CouponCode).AppliedCode;
+    public string? DiscountDescription => OrderDiscountHelper.Evaluate(SubtotalAmount, CouponCode).Description;
+    public bool IsAutoDiscount => OrderDiscountHelper.Evaluate(SubtotalAmount, CouponCode).IsAutoTier;
+    public decimal DiscountAmount => OrderDiscountHelper.Evaluate(SubtotalAmount, CouponCode).DiscountAmount;
+    public decimal TotalAmount => Math.Max(0m, SubtotalAmount - DiscountAmount);
     public bool IsEmpty => Items.Count == 0;
 }

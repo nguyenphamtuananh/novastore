@@ -46,18 +46,43 @@ public class StripeService(
         };
 
         var items = order.OrderItems.ToList();
-        for (var i = 0; i < items.Count; i++)
-        {
-            var item = items[i];
-            // VND is a zero-decimal currency in Stripe
-            var unitAmount = currency == "vnd"
-                ? ((long)Math.Round(item.UnitPrice, 0)).ToString(CultureInfo.InvariantCulture)
-                : ((long)Math.Round(item.UnitPrice * 100m, 0)).ToString(CultureInfo.InvariantCulture);
+        var couponApplied = false;
 
-            formData.Add(new($"line_items[{i}][price_data][currency]", currency));
-            formData.Add(new($"line_items[{i}][price_data][product_data][name]", item.ProductNameSnapshot));
-            formData.Add(new($"line_items[{i}][price_data][unit_amount]", unitAmount));
-            formData.Add(new($"line_items[{i}][quantity]", item.Quantity.ToString(CultureInfo.InvariantCulture)));
+        if (order.DiscountAmount > 0m)
+        {
+            var couponId = await TryCreateOneTimeCouponAsync(order, currency, ct);
+            if (!string.IsNullOrWhiteSpace(couponId))
+            {
+                formData.Add(new("discounts[0][coupon]", couponId));
+                couponApplied = true;
+            }
+        }
+
+        if (order.DiscountAmount > 0m && !couponApplied)
+        {
+            // Fallback: single consolidated line item so Stripe always charges exact order.TotalAmount
+            var totalMinor = FormatMinorUnitAmount(order.TotalAmount, currency);
+            var label = string.IsNullOrWhiteSpace(order.CouponCode)
+                ? $"Đơn hàng {order.OrderCode} (đã giảm {order.DiscountAmount:N0}đ)"
+                : $"Đơn hàng {order.OrderCode} (mã {order.CouponCode}, giảm {order.DiscountAmount:N0}đ)";
+            formData.Add(new("line_items[0][price_data][currency]", currency));
+            formData.Add(new("line_items[0][price_data][product_data][name]", label));
+            formData.Add(new("line_items[0][price_data][unit_amount]", totalMinor));
+            formData.Add(new("line_items[0][quantity]", "1"));
+        }
+        else
+        {
+            for (var i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                // VND is a zero-decimal currency in Stripe
+                var unitAmount = FormatMinorUnitAmount(item.UnitPrice, currency);
+
+                formData.Add(new($"line_items[{i}][price_data][currency]", currency));
+                formData.Add(new($"line_items[{i}][price_data][product_data][name]", item.ProductNameSnapshot));
+                formData.Add(new($"line_items[{i}][price_data][unit_amount]", unitAmount));
+                formData.Add(new($"line_items[{i}][quantity]", item.Quantity.ToString(CultureInfo.InvariantCulture)));
+            }
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{StripeApiBase}/checkout/sessions");
@@ -152,5 +177,50 @@ public class StripeService(
             OrderCode = orderCode,
             ErrorMessage = isPaid ? null : $"Thanh toán Stripe chưa hoàn tất (trạng thái: {paymentStatus})."
         };
+    }
+
+    private async Task<string?> TryCreateOneTimeCouponAsync(Order order, string currency, CancellationToken ct)
+    {
+        try
+        {
+            var couponName = string.IsNullOrWhiteSpace(order.CouponCode)
+                ? "Giảm giá đơn hàng"
+                : $"Mã {order.CouponCode}";
+            var formData = new List<KeyValuePair<string, string>>
+            {
+                new("amount_off", FormatMinorUnitAmount(order.DiscountAmount, currency)),
+                new("currency", currency),
+                new("duration", "once"),
+                new("name", couponName)
+            };
+
+            using var req = new HttpRequestMessage(HttpMethod.Post, $"{StripeApiBase}/coupons");
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.SecretKey.Trim());
+            req.Content = new FormUrlEncodedContent(formData);
+
+            using var resp = await httpClient.SendAsync(req, ct);
+            var body = await resp.Content.ReadAsStringAsync(ct);
+            if (!resp.IsSuccessStatusCode)
+            {
+                logger.LogWarning("Stripe create coupon failed for {OrderCode}: {StatusCode} {Body}", order.OrderCode, resp.StatusCode, body);
+                return null;
+            }
+
+            using var doc = JsonDocument.Parse(body);
+            return doc.RootElement.TryGetProperty("id", out var idProp) ? idProp.GetString() : null;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Stripe create coupon exception for {OrderCode}", order.OrderCode);
+            return null;
+        }
+    }
+
+    private static string FormatMinorUnitAmount(decimal amount, string currency)
+    {
+        // VND is a zero-decimal currency in Stripe
+        return currency == "vnd"
+            ? ((long)Math.Round(amount, 0)).ToString(CultureInfo.InvariantCulture)
+            : ((long)Math.Round(amount * 100m, 0)).ToString(CultureInfo.InvariantCulture);
     }
 }

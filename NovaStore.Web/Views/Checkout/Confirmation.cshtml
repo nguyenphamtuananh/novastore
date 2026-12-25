@@ -74,6 +74,23 @@
                 }
             </tbody>
             <tfoot>
+                @if (Model.DiscountAmount > 0)
+                {
+                    <tr>
+                        <th colspan="3" class="text-end text-muted fw-normal">Tạm tính</th>
+                        <th class="text-end fw-semibold">@((Model.SubtotalAmount > 0 ? Model.SubtotalAmount : Model.TotalAmount + Model.DiscountAmount).ToString("N0"))đ</th>
+                    </tr>
+                    <tr>
+                        <th colspan="3" class="text-end text-success fw-normal">
+                            Giảm giá đơn hàng
+                            @if (!string.IsNullOrWhiteSpace(Model.CouponCode))
+                            {
+                                <span class="badge bg-success-subtle text-success ms-1">@Model.CouponCode</span>
+                            }
+                        </th>
+                        <th class="text-end text-success fw-semibold">-@Model.DiscountAmount.ToString("N0")đ</th>
+                    </tr>
+                }
                 <tr>
                     <th colspan="3" class="text-end">Tổng cộng</th>
                     <th class="text-end text-danger fs-5">@Model.TotalAmount.ToString("N0")đ</th>

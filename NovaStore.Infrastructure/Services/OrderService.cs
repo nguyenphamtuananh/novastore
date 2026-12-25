@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NovaStore.Application.DTOs;
+using NovaStore.Application.Helpers;
 using NovaStore.Application.Interfaces;
 using NovaStore.Application.ViewModels;
 using NovaStore.Domain.Entities;
@@ -17,6 +18,7 @@ public class OrderService(NovaStoreDbContext db) : IOrderService
         PaymentMethod paymentMethod,
         PaymentStatus initialPaymentStatus = PaymentStatus.Unpaid,
         string? transactionId = null,
+        string? couponCode = null,
         CancellationToken ct = default)
     {
         if (items.Count == 0)
@@ -42,7 +44,7 @@ public class OrderService(NovaStoreDbContext db) : IOrderService
                 .ToDictionaryAsync(p => p.Id, ct);
 
             var orderItems = new List<OrderItem>();
-            decimal totalAmount = 0m;
+            decimal subtotalAmount = 0m;
 
             foreach (var item in items)
             {
@@ -67,7 +69,7 @@ public class OrderService(NovaStoreDbContext db) : IOrderService
                 product.StockQuantity -= item.Quantity;
 
                 var unitPrice = product.FinalPrice;
-                totalAmount += unitPrice * item.Quantity;
+                subtotalAmount += unitPrice * item.Quantity;
 
                 orderItems.Add(new OrderItem
                 {
@@ -77,6 +79,9 @@ public class OrderService(NovaStoreDbContext db) : IOrderService
                     Quantity = item.Quantity
                 });
             }
+
+            var discountResult = OrderDiscountHelper.Evaluate(subtotalAmount, couponCode);
+            var totalAmount = Math.Max(0m, subtotalAmount - discountResult.DiscountAmount);
 
             var orderCode = $"NS{DateTime.UtcNow:yyyyMMddHHmmss}{Random.Shared.Next(100, 999)}";
             var order = new Order
@@ -93,6 +98,9 @@ public class OrderService(NovaStoreDbContext db) : IOrderService
                 OrderStatus = initialPaymentStatus == PaymentStatus.Paid
                     ? OrderStatusCode.Confirmed
                     : OrderStatusCode.Pending,
+                SubtotalAmount = subtotalAmount,
+                DiscountAmount = discountResult.DiscountAmount,
+                CouponCode = discountResult.AppliedCode,
                 TotalAmount = totalAmount,
                 CreatedAt = DateTime.UtcNow,
                 OrderItems = orderItems

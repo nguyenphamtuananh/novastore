@@ -113,6 +113,9 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(x => x.PaymentStatus).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(x => x.OrderStatus).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(x => x.TransactionId).HasMaxLength(150);
+        builder.Property(x => x.SubtotalAmount).HasColumnType("decimal(18,2)").IsRequired();
+        builder.Property(x => x.DiscountAmount).HasColumnType("decimal(18,2)").IsRequired();
+        builder.Property(x => x.CouponCode).HasMaxLength(40);
         builder.Property(x => x.TotalAmount).HasColumnType("decimal(18,2)").IsRequired();
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
 

@@ -96,10 +96,83 @@ else
         <div class="col-lg-4">
             <div class="card border-0 shadow-sm rounded-4 p-4 sticky-lg-top" style="top: 132px;">
                 <h2 class="h5 fw-bold mb-3">Tóm tắt đơn hàng</h2>
+
+                <div class="border rounded-3 bg-light-subtle p-3 mb-3">
+                    <div class="fw-semibold small mb-2">
+                        <i class="bi bi-ticket-perforated text-primary me-1"></i>Mã giảm giá đơn hàng (Voucher)
+                    </div>
+                    <form asp-controller="Cart" asp-action="ApplyCoupon" method="post" class="d-flex gap-2 mb-2">
+                        @Html.AntiForgeryToken()
+                        <input type="text"
+                               name="couponCode"
+                               value="@Model.CouponCode"
+                               class="form-control form-control-sm text-uppercase"
+                               placeholder="Nhập mã (vd: NOVA5)"
+                               maxlength="40"
+                               aria-label="Mã giảm giá đơn hàng" />
+                        <button type="submit" class="btn btn-outline-primary btn-sm px-3 fw-semibold flex-shrink-0">Áp dụng</button>
+                    </form>
+
+                    @if (!string.IsNullOrWhiteSpace(Model.AppliedDiscountCode))
+                    {
+                        <div class="alert alert-success py-2 px-2 mb-2 small d-flex justify-content-between align-items-center gap-2">
+                            <span>
+                                <i class="bi bi-check-circle-fill me-1"></i>
+                                <strong>@Model.AppliedDiscountCode</strong>: @Model.DiscountDescription
+                            </span>
+                            @if (!Model.IsAutoDiscount)
+                            {
+                                <form asp-controller="Cart" asp-action="RemoveCoupon" method="post" class="m-0">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-link text-danger p-0 text-decoration-none fw-semibold">Gỡ</button>
+                                </form>
+                            }
+                        </div>
+                    }
+
+                    <div class="d-flex flex-wrap gap-1 mt-2">
+                        @foreach (var voucher in OrderDiscountHelper.AvailableVouchers)
+                        {
+                            var isApplied = string.Equals(Model.AppliedDiscountCode, voucher.Code, StringComparison.OrdinalIgnoreCase);
+                            var isEligible = Model.SubtotalAmount >= voucher.MinOrderAmount;
+                            <form asp-controller="Cart" asp-action="ApplyCoupon" method="post" class="m-0">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="couponCode" value="@voucher.Code" />
+                                <button type="submit"
+                                        class="btn btn-sm py-0 px-2 rounded-pill @(isApplied ? "btn-success" : isEligible ? "btn-outline-primary" : "btn-outline-secondary")"
+                                        style="font-size: 0.72rem;"
+                                        title="@voucher.Title — @voucher.Description">
+                                    @voucher.Code (@voucher.Title)
+                                </button>
+                            </form>
+                        }
+                    </div>
+                    <div class="text-muted mt-2" style="font-size: 0.73rem;">
+                        <i class="bi bi-stars text-warning me-1"></i>Đơn từ 20.000.000đ tự động giảm <strong>3%</strong> (tối đa 1.000.000đ) nếu chưa áp mã.
+                    </div>
+                </div>
+
                 <div class="d-flex justify-content-between mb-2">
                     <span class="text-muted">Tổng số lượng</span>
                     <span class="fw-semibold">@Model.TotalQuantity sản phẩm</span>
                 </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Tạm tính</span>
+                    <span class="fw-semibold">@Model.SubtotalAmount.ToString("N0")đ</span>
+                </div>
+                @if (Model.DiscountAmount > 0)
+                {
+                    <div class="d-flex justify-content-between mb-2 text-success">
+                        <span>
+                            Giảm giá đơn hàng
+                            @if (!string.IsNullOrWhiteSpace(Model.AppliedDiscountCode))
+                            {
+                                <span class="badge bg-success-subtle text-success ms-1">@Model.AppliedDiscountCode</span>
+                            }
+                        </span>
+                        <span class="fw-semibold">-@Model.DiscountAmount.ToString("N0")đ</span>
+                    </div>
+                }
                 <div class="d-flex justify-content-between mb-2">
                     <span class="text-muted">Phí vận chuyển</span>
                     <span class="text-success fw-semibold">Miễn phí</span>

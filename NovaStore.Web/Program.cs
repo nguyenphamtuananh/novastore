@@ -139,6 +139,31 @@ using (var scope = app.Services.CreateScope())
             if (db.Database.IsSqlite())
             {
                 await db.Database.EnsureCreatedAsync();
+
+                var existingCols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                await db.Database.OpenConnectionAsync();
+                try
+                {
+                    await using var pragmaCmd = db.Database.GetDbConnection().CreateCommand();
+                    pragmaCmd.CommandText = "PRAGMA table_info(\"Orders\");";
+                    await using var reader = await pragmaCmd.ExecuteReaderAsync();
+                    while (await reader.ReadAsync())
+                    {
+                        existingCols.Add(reader.GetString(1));
+                    }
+                }
+                finally
+                {
+                    await db.Database.CloseConnectionAsync();
+                }
+
+                if (!existingCols.Contains("SubtotalAmount"))
+                    await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Orders\" ADD COLUMN \"SubtotalAmount\" TEXT NOT NULL DEFAULT '0';");
+                if (!existingCols.Contains("DiscountAmount"))
+                    await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Orders\" ADD COLUMN \"DiscountAmount\" TEXT NOT NULL DEFAULT '0';");
+                if (!existingCols.Contains("CouponCode"))
+                    await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Orders\" ADD COLUMN \"CouponCode\" TEXT NULL;");
+                await db.Database.ExecuteSqlRawAsync("UPDATE \"Orders\" SET \"SubtotalAmount\" = \"TotalAmount\" WHERE \"SubtotalAmount\" = '0' OR \"SubtotalAmount\" = 0;");
             }
             else if (db.Database.IsNpgsql())
             {
@@ -161,10 +186,26 @@ using (var scope = app.Services.CreateScope())
                     await creator.CreateTablesAsync();
                     logger.LogInformation("Created PostgreSQL tables in public schema.");
                 }
+
+                await db.Database.ExecuteSqlRawAsync("""
+                    ALTER TABLE "Orders" ADD COLUMN IF NOT EXISTS "SubtotalAmount" numeric(18,2) NOT NULL DEFAULT 0;
+                    ALTER TABLE "Orders" ADD COLUMN IF NOT EXISTS "DiscountAmount" numeric(18,2) NOT NULL DEFAULT 0;
+                    ALTER TABLE "Orders" ADD COLUMN IF NOT EXISTS "CouponCode" character varying(40);
+                    UPDATE "Orders" SET "SubtotalAmount" = "TotalAmount" WHERE "SubtotalAmount" = 0 AND "TotalAmount" > 0;
+                    """);
             }
             else
             {
                 await db.Database.MigrateAsync();
+                await db.Database.ExecuteSqlRawAsync("""
+                    IF COL_LENGTH('Orders', 'SubtotalAmount') IS NULL
+                        ALTER TABLE [Orders] ADD [SubtotalAmount] decimal(18,2) NOT NULL CONSTRAINT [DF_Orders_SubtotalAmount] DEFAULT 0;
+                    IF COL_LENGTH('Orders', 'DiscountAmount') IS NULL
+                        ALTER TABLE [Orders] ADD [DiscountAmount] decimal(18,2) NOT NULL CONSTRAINT [DF_Orders_DiscountAmount] DEFAULT 0;
+                    IF COL_LENGTH('Orders', 'CouponCode') IS NULL
+                        ALTER TABLE [Orders] ADD [CouponCode] nvarchar(40) NULL;
+                    UPDATE [Orders] SET [SubtotalAmount] = [TotalAmount] WHERE [SubtotalAmount] = 0 AND [TotalAmount] > 0;
+                    """);
             }
             await DbSeeder.SeedAsync(db, hasher, logger);
         }

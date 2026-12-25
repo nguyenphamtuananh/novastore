@@ -14,6 +14,7 @@ public interface IOrderService
         PaymentMethod paymentMethod,
         PaymentStatus initialPaymentStatus = PaymentStatus.Unpaid,
         string? transactionId = null,
+        string? couponCode = null,
         CancellationToken ct = default);
 
     Task<Order?> GetByOrderCodeAsync(string orderCode, int? userId = null, CancellationToken ct = default);
