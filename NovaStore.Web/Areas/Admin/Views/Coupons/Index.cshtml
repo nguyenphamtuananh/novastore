@@ -1,0 +1,151 @@
+@model List<Coupon>
+@{
+    var now = DateTime.UtcNow;
+    var activeCount = Model.Count(c => c.IsActive && (!c.ExpiresAt.HasValue || c.ExpiresAt.Value >= now) && (!c.UsageLimit.HasValue || c.UsedCount < c.UsageLimit.Value));
+    var totalUsed = Model.Sum(c => c.UsedCount);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Quản lý mã giảm giá (Voucher)</h1>
+        <div class="small text-muted">Các mã đang hoạt động sẽ tự hiển thị ở trang Giỏ hàng và đồng bộ số tiền trên cả 4 cổng thanh toán.</div>
+    </div>
+    <a href="/Admin/Coupons/Create" class="btn btn-primary fw-semibold">
+        <i class="bi bi-plus-lg me-1"></i>Thêm mã giảm giá
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4 p-3">
+            <div class="small text-muted">Tổng số mã</div>
+            <div class="fs-3 fw-bold">@Model.Count</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4 p-3">
+            <div class="small text-muted">Đang hoạt động</div>
+            <div class="fs-3 fw-bold text-success">@activeCount</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4 p-3">
+            <div class="small text-muted">Tổng lượt đã sử dụng</div>
+            <div class="fs-3 fw-bold text-primary">@totalUsed</div>
+        </div>
+    </div>
+</div>
+
+<div class="alert alert-info small rounded-3 border-0 shadow-sm d-flex align-items-center gap-2 mb-3">
+    <i class="bi bi-stars fs-5 text-primary"></i>
+    <span>Ngoài các mã voucher bên dưới, hệ thống luôn có ưu đãi bậc tự động <strong>@OrderDiscountHelper.AutoTierCode</strong>: giảm <strong>@OrderDiscountHelper.AutoTierPercent%</strong> (tối đa <strong>@OrderDiscountHelper.AutoTierMaxDiscount.ToString("N0")đ</strong>) cho đơn từ <strong>@OrderDiscountHelper.AutoTierMinAmount.ToString("N0")đ</strong> nếu khách chưa áp mã.</span>
+</div>
+
+<form method="get" class="mb-3" style="max-width: 420px;">
+    <div class="input-group">
+        <input type="text" name="q" value="@ViewBag.Query" class="form-control" placeholder="Tìm theo mã hoặc mô tả..." />
+        <button type="submit" class="btn btn-outline-primary">Tìm</button>
+    </div>
+</form>
+
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Mã voucher</th>
+                    <th>Mức giảm</th>
+                    <th class="text-end">Đơn tối thiểu</th>
+                    <th class="text-center">Lượt dùng</th>
+                    <th class="text-center">Hạn sử dụng</th>
+                    <th class="text-center">Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var c in Model)
+                {
+                    var isExpired = c.ExpiresAt.HasValue && c.ExpiresAt.Value < now;
+                    var isExhausted = c.UsageLimit.HasValue && c.UsedCount >= c.UsageLimit.Value;
+                    <tr>
+                        <td>
+                            <div class="fw-bold font-monospace text-primary">@c.Code</div>
+                            @if (!string.IsNullOrWhiteSpace(c.Description))
+                            {
+                                <div class="small text-muted">@c.Description</div>
+                            }
+                        </td>
+                        <td>
+                            @if (c.IsPercentage)
+                            {
+                                <span class="badge bg-info-subtle text-info-emphasis fw-semibold">Giảm @c.DiscountValue.ToString("0.#")%</span>
+                                @if (c.MaxDiscountAmount.HasValue && c.MaxDiscountAmount.Value > 0)
+                                {
+                                    <div class="small text-muted">Tối đa @c.MaxDiscountAmount.Value.ToString("N0")đ</div>
+                                }
+                            }
+                            else
+                            {
+                                <span class="badge bg-success-subtle text-success fw-semibold">Giảm @c.DiscountValue.ToString("N0")đ</span>
+                            }
+                        </td>
+                        <td class="text-end fw-semibold">@c.MinOrderAmount.ToString("N0")đ</td>
+                        <td class="text-center">
+                            <span class="fw-semibold">@c.UsedCount</span>
+                            <span class="text-muted">/ @(c.UsageLimit.HasValue ? c.UsageLimit.Value.ToString() : "∞")</span>
+                        </td>
+                        <td class="text-center small">
+                            @if (c.ExpiresAt.HasValue)
+                            {
+                                <span class="@(isExpired ? "text-danger fw-semibold" : "")">
+                                    @c.ExpiresAt.Value.ToLocalTime().ToString("dd/MM/yyyy")
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="text-muted">Không giới hạn</span>
+                            }
+                        </td>
+                        <td class="text-center">
+                            @if (!c.IsActive)
+                            {
+                                <span class="badge bg-secondary">Đang tắt</span>
+                            }
+                            else if (isExpired)
+                            {
+                                <span class="badge bg-danger">Hết hạn</span>
+                            }
+                            else if (isExhausted)
+                            {
+                                <span class="badge bg-warning text-dark">Hết lượt</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success">Đang chạy</span>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a href="/Admin/Coupons/Edit/@c.Id" class="btn btn-sm btn-outline-primary">Sửa</a>
+                            <form asp-action="ToggleActive" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@c.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-secondary">@(c.IsActive ? "Tắt" : "Bật")</button>
+                            </form>
+                            <form asp-action="Delete" method="post" class="d-inline" onsubmit="return confirm('Xóa mã giảm giá @c.Code?')">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@c.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                @if (Model.Count == 0)
+                {
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">Chưa có mã giảm giá nào. Nhấn "Thêm mã giảm giá" để tạo mới.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

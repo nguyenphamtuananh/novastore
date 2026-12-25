@@ -131,7 +131,10 @@ else
                     }
 
                     <div class="d-flex flex-wrap gap-1 mt-2">
-                        @foreach (var voucher in OrderDiscountHelper.AvailableVouchers)
+                        @{
+                            var vouchers = (ViewBag.AvailableVouchers as IReadOnlyList<OrderVoucherRule>) ?? [];
+                        }
+                        @foreach (var voucher in vouchers)
                         {
                             var isApplied = string.Equals(Model.AppliedDiscountCode, voucher.Code, StringComparison.OrdinalIgnoreCase);
                             var isEligible = Model.SubtotalAmount >= voucher.MinOrderAmount;

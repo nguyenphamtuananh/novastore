@@ -1,4 +1,5 @@
 using NovaStore.Application.DTOs;
+using NovaStore.Application.Helpers;
 using NovaStore.Application.ViewModels;
 using NovaStore.Domain.Entities;
 using NovaStore.Domain.Enums;
@@ -68,4 +69,17 @@ public interface IFileStorageService
 public interface IAdminDashboardService
 {
     Task<AdminDashboardViewModel> GetDashboardAsync(CancellationToken ct = default);
+}
+
+public interface ICouponService
+{
+    Task<List<Coupon>> GetAllForAdminAsync(string? query = null, CancellationToken ct = default);
+    Task<IReadOnlyList<OrderVoucherRule>> GetActiveVoucherRulesAsync(CancellationToken ct = default);
+    Task<Coupon?> GetByIdAsync(int id, CancellationToken ct = default);
+    Task<OrderDiscountResult> EvaluateAsync(decimal subtotal, string? couponCode, CancellationToken ct = default);
+    Task<OrderDiscountResult> ValidateCouponAsync(decimal subtotal, string? couponCode, CancellationToken ct = default);
+    Task<OperationResult<Coupon>> CreateAsync(CouponFormViewModel model, CancellationToken ct = default);
+    Task<OperationResult<Coupon>> UpdateAsync(CouponFormViewModel model, CancellationToken ct = default);
+    Task<OperationResult> ToggleActiveAsync(int id, CancellationToken ct = default);
+    Task<OperationResult> DeleteAsync(int id, CancellationToken ct = default);
 }

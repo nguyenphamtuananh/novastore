@@ -13,6 +13,7 @@ public class PaymentController(
     IPayPalService payPalService,
     IStripeService stripeService,
     IOrderService orderService,
+    ICouponService couponService,
     IAuthService authService,
     ISessionCartService cartService,
     ILogger<PaymentController> logger) : Controller
@@ -67,6 +68,7 @@ public class PaymentController(
     public async Task<IActionResult> PayPalCreateOrder(CancellationToken ct)
     {
         var cart = cartService.GetCart();
+        cart.ApplyDiscount(await couponService.EvaluateAsync(cart.SubtotalAmount, cart.CouponCode, ct));
         if (cart.IsEmpty || cart.TotalAmount <= 0)
         {
             return BadRequest(new
@@ -109,6 +111,7 @@ public class PaymentController(
     public async Task<IActionResult> PayPalCaptureOrder([FromBody] PayPalCaptureRequest request, CancellationToken ct)
     {
         var cart = cartService.GetCart();
+        cart.ApplyDiscount(await couponService.EvaluateAsync(cart.SubtotalAmount, cart.CouponCode, ct));
         if (cart.IsEmpty || cart.TotalAmount <= 0)
         {
             return BadRequest(new

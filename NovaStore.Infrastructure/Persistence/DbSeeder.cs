@@ -685,6 +685,55 @@ public static class DbSeeder
         await db.SaveChangesAsync();
         logger.LogInformation("Products synced: {Added} added, {Updated} updated (total catalog: {Total}).", addedCount, updatedCount, productSeeds.Count);
 
+        if (!await db.Coupons.AnyAsync())
+        {
+            db.Coupons.AddRange(
+                new Coupon
+                {
+                    Code = "WELCOME100K",
+                    Description = "Giảm 100.000đ cho đơn từ 500.000đ",
+                    IsPercentage = false,
+                    DiscountValue = 100_000m,
+                    MinOrderAmount = 500_000m,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                },
+                new Coupon
+                {
+                    Code = "NOVA5",
+                    Description = "Giảm 5% tối đa 500.000đ cho đơn từ 1.000.000đ",
+                    IsPercentage = true,
+                    DiscountValue = 5m,
+                    MaxDiscountAmount = 500_000m,
+                    MinOrderAmount = 1_000_000m,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                },
+                new Coupon
+                {
+                    Code = "NOVA200K",
+                    Description = "Giảm 200.000đ cho đơn từ 3.000.000đ",
+                    IsPercentage = false,
+                    DiscountValue = 200_000m,
+                    MinOrderAmount = 3_000_000m,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                },
+                new Coupon
+                {
+                    Code = "VIP10",
+                    Description = "Giảm 10% tối đa 1.500.000đ cho đơn từ 10.000.000đ",
+                    IsPercentage = true,
+                    DiscountValue = 10m,
+                    MaxDiscountAmount = 1_500_000m,
+                    MinOrderAmount = 10_000_000m,
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                });
+            await db.SaveChangesAsync();
+            logger.LogInformation("Seeded 4 default order coupons.");
+        }
+
         if (!await db.NewsletterSubscribers.AnyAsync())
         {
             db.NewsletterSubscribers.AddRange(

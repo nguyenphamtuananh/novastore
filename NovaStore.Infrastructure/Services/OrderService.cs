@@ -80,8 +80,20 @@ public class OrderService(NovaStoreDbContext db) : IOrderService
                 });
             }
 
-            var discountResult = OrderDiscountHelper.Evaluate(subtotalAmount, couponCode);
+            var dbCoupons = await db.Coupons.ToListAsync(ct);
+            var voucherRules = dbCoupons.Select(OrderDiscountHelper.ToVoucherRule).ToList();
+            var discountResult = OrderDiscountHelper.Evaluate(subtotalAmount, couponCode, voucherRules);
             var totalAmount = Math.Max(0m, subtotalAmount - discountResult.DiscountAmount);
+
+            if (!discountResult.IsAutoTier && !string.IsNullOrWhiteSpace(discountResult.AppliedCode))
+            {
+                var usedCoupon = dbCoupons.FirstOrDefault(c =>
+                    string.Equals(c.Code, discountResult.AppliedCode, StringComparison.OrdinalIgnoreCase));
+                if (usedCoupon is not null)
+                {
+                    usedCoupon.UsedCount += 1;
+                }
+            }
 
             var orderCode = $"NS{DateTime.UtcNow:yyyyMMddHHmmss}{Random.Shared.Next(100, 999)}";
             var order = new Order
@@ -217,6 +229,16 @@ public class OrderService(NovaStoreDbContext db) : IOrderService
                         if (products.TryGetValue(item.ProductId, out var product))
                         {
                             product.StockQuantity += item.Quantity;
+                        }
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(order.CouponCode) &&
+                        !string.Equals(order.CouponCode, OrderDiscountHelper.AutoTierCode, StringComparison.OrdinalIgnoreCase))
+                    {
+                        var coupon = await db.Coupons.FirstOrDefaultAsync(c => c.Code == order.CouponCode, ct);
+                        if (coupon is not null && coupon.UsedCount > 0)
+                        {
+                            coupon.UsedCount -= 1;
                         }
                     }
                 }

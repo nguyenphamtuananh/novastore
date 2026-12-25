@@ -14,6 +14,7 @@ public interface ISessionCartService
     void UpdateQuantity(int productId, int quantity);
     void RemoveItem(int productId);
     OperationResult ApplyCoupon(string? couponCode);
+    void SetCouponCode(string? couponCode);
     void RemoveCoupon();
     void Clear();
     void SavePendingCheckout(CheckoutViewModel model);
@@ -96,12 +97,6 @@ public class SessionCartService(IHttpContextAccessor httpContextAccessor) : ISes
             item.Quantity = item.MaxStock > 0 ? Math.Min(quantity, item.MaxStock) : quantity;
         }
 
-        if (!string.IsNullOrWhiteSpace(cart.CouponCode) &&
-            !OrderDiscountHelper.ValidateCoupon(cart.SubtotalAmount, cart.CouponCode).IsValid)
-        {
-            cart.CouponCode = null;
-        }
-
         SaveCart(cart);
     }
 
@@ -109,13 +104,6 @@ public class SessionCartService(IHttpContextAccessor httpContextAccessor) : ISes
     {
         var cart = GetCart();
         cart.Items.RemoveAll(i => i.ProductId == productId);
-
-        if (!string.IsNullOrWhiteSpace(cart.CouponCode) &&
-            !OrderDiscountHelper.ValidateCoupon(cart.SubtotalAmount, cart.CouponCode).IsValid)
-        {
-            cart.CouponCode = null;
-        }
-
         SaveCart(cart);
     }
 
@@ -132,6 +120,15 @@ public class SessionCartService(IHttpContextAccessor httpContextAccessor) : ISes
         cart.CouponCode = result.AppliedCode;
         SaveCart(cart);
         return OperationResult.Ok($"Đã áp dụng mã {result.AppliedCode}: giảm {result.DiscountAmount:N0}đ.");
+    }
+
+    public void SetCouponCode(string? couponCode)
+    {
+        var cart = GetCart();
+        cart.CouponCode = string.IsNullOrWhiteSpace(couponCode)
+            ? null
+            : couponCode.Trim().ToUpperInvariant();
+        SaveCart(cart);
     }
 
     public void RemoveCoupon()

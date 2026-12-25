@@ -10,14 +10,29 @@ namespace NovaStore.Web.Controllers;
 public class CartController(
     ISessionCartService cartService,
     IProductService productService,
+    ICouponService couponService,
     IOptions<SiteSettingsOptions> siteSettings) : Controller
 {
     private readonly SiteSettingsOptions _site = siteSettings.Value;
 
     [HttpGet("/gio-hang")]
-    public IActionResult Index()
+    public async Task<IActionResult> Index(CancellationToken ct)
     {
         var cart = cartService.GetCart();
+        if (!cart.IsEmpty && !string.IsNullOrWhiteSpace(cart.CouponCode))
+        {
+            var check = await couponService.ValidateCouponAsync(cart.SubtotalAmount, cart.CouponCode, ct);
+            if (!check.IsValid)
+            {
+                cartService.SetCouponCode(null);
+                cart.CouponCode = null;
+            }
+        }
+
+        var evaluated = await couponService.EvaluateAsync(cart.SubtotalAmount, cart.CouponCode, ct);
+        cart.ApplyDiscount(evaluated);
+        ViewBag.AvailableVouchers = await couponService.GetActiveVoucherRulesAsync(ct);
+
         ViewData["Seo"] = WebRequestHelper.BuildSeo(
             Request,
             _site,
@@ -73,10 +88,26 @@ public class CartController(
 
     [HttpPost("/gio-hang/ap-dung-ma")]
     [ValidateAntiForgeryToken]
-    public IActionResult ApplyCoupon(string? couponCode)
+    public async Task<IActionResult> ApplyCoupon(string? couponCode, CancellationToken ct)
     {
-        var result = cartService.ApplyCoupon(couponCode);
-        TempData[result.IsSuccess ? "Success" : "Error"] = result.IsSuccess ? result.Message : result.ErrorMessage;
+        var cart = cartService.GetCart();
+        if (cart.IsEmpty)
+        {
+            TempData["Error"] = "Giỏ hàng đang trống. Vui lòng thêm sản phẩm trước khi áp dụng mã giảm giá.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var result = await couponService.ValidateCouponAsync(cart.SubtotalAmount, couponCode, ct);
+        if (result.IsValid)
+        {
+            cartService.SetCouponCode(result.AppliedCode);
+            TempData["Success"] = $"Đã áp dụng mã {result.AppliedCode}: giảm {result.DiscountAmount:N0}đ.";
+        }
+        else
+        {
+            TempData["Error"] = result.ErrorMessage ?? "Mã giảm giá không hợp lệ.";
+        }
+
         return RedirectToAction(nameof(Index));
     }
 

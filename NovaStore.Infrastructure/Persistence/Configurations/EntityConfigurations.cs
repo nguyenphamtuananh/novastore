@@ -183,3 +183,23 @@ public class EmailCampaignConfiguration : IEntityTypeConfiguration<EmailCampaign
         builder.Property(x => x.SentAt).HasDefaultValueSql("GETUTCDATE()");
     }
 }
+
+public class CouponConfiguration : IEntityTypeConfiguration<Coupon>
+{
+    public void Configure(EntityTypeBuilder<Coupon> builder)
+    {
+        builder.ToTable("Coupons");
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Code).IsRequired().HasMaxLength(40);
+        builder.Property(x => x.Description).HasMaxLength(200);
+        builder.Property(x => x.DiscountValue).HasColumnType("decimal(18,2)").IsRequired();
+        builder.Property(x => x.MaxDiscountAmount).HasColumnType("decimal(18,2)");
+        builder.Property(x => x.MinOrderAmount).HasColumnType("decimal(18,2)").IsRequired();
+        builder.Property(x => x.UsedCount).HasDefaultValue(0);
+        builder.Property(x => x.IsActive).HasDefaultValue(true);
+        builder.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+        builder.HasIndex(x => x.Code).IsUnique();
+    }
+}

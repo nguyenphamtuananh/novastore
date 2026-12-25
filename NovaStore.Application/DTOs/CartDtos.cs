@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using NovaStore.Application.Helpers;
 
 namespace NovaStore.Application.DTOs;
@@ -18,14 +19,26 @@ public class CartItemDto
 
 public class CartSummaryDto
 {
+    [JsonIgnore]
+    private OrderDiscountResult? _evaluatedDiscount;
+
     public List<CartItemDto> Items { get; set; } = [];
     public string? CouponCode { get; set; }
     public int TotalQuantity => Items.Sum(i => i.Quantity);
     public decimal SubtotalAmount => Items.Sum(i => i.LineTotal);
-    public string? AppliedDiscountCode => OrderDiscountHelper.Evaluate(SubtotalAmount, CouponCode).AppliedCode;
-    public string? DiscountDescription => OrderDiscountHelper.Evaluate(SubtotalAmount, CouponCode).Description;
-    public bool IsAutoDiscount => OrderDiscountHelper.Evaluate(SubtotalAmount, CouponCode).IsAutoTier;
-    public decimal DiscountAmount => OrderDiscountHelper.Evaluate(SubtotalAmount, CouponCode).DiscountAmount;
+
+    public void ApplyDiscount(OrderDiscountResult result)
+    {
+        _evaluatedDiscount = result;
+    }
+
+    private OrderDiscountResult CurrentDiscount =>
+        _evaluatedDiscount ?? OrderDiscountHelper.Evaluate(SubtotalAmount, CouponCode);
+
+    public string? AppliedDiscountCode => CurrentDiscount.AppliedCode;
+    public string? DiscountDescription => CurrentDiscount.Description;
+    public bool IsAutoDiscount => CurrentDiscount.IsAutoTier;
+    public decimal DiscountAmount => CurrentDiscount.DiscountAmount;
     public decimal TotalAmount => Math.Max(0m, SubtotalAmount - DiscountAmount);
     public bool IsEmpty => Items.Count == 0;
 }

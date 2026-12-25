@@ -18,6 +18,7 @@ public class CheckoutController(
     ISessionCartService cartService,
     IAuthService authService,
     IOrderService orderService,
+    ICouponService couponService,
     IVnPayService vnPayService,
     IPayPalService payPalService,
     IStripeService stripeService,
@@ -171,6 +172,7 @@ public class CheckoutController(
 
     private async Task PopulateViewBagsAsync(CartSummaryDto cart, int userId, CancellationToken ct)
     {
+        cart.ApplyDiscount(await couponService.EvaluateAsync(cart.SubtotalAmount, cart.CouponCode, ct));
         var user = await authService.GetByIdAsync(userId, ct);
         ViewBag.Cart = cart;
         ViewBag.AccountInfo = new

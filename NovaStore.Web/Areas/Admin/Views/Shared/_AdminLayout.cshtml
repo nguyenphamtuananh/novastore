@@ -28,6 +28,9 @@
                 <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Orders" ? "active" : "")" href="/Admin/Orders">
                     <i class="bi bi-receipt me-2"></i>Đơn hàng
                 </a>
+                <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Coupons" ? "active" : "")" href="/Admin/Coupons">
+                    <i class="bi bi-ticket-perforated me-2"></i>Mã giảm giá
+                </a>
                 <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Marketing" ? "active" : "")" href="/Admin/Marketing">
                     <i class="bi bi-envelope-paper me-2"></i>Email Marketing
                 </a>

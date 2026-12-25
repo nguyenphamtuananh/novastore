@@ -77,3 +77,44 @@ public class UpdateOrderStatusViewModel
     public PaymentStatus PaymentStatus { get; set; }
     public string? TransactionId { get; set; }
 }
+
+public class CouponFormViewModel
+{
+    public int Id { get; set; }
+
+    [Required(ErrorMessage = "Vui lòng nhập mã giảm giá.")]
+    [StringLength(40, MinimumLength = 3, ErrorMessage = "Mã giảm giá phải từ 3 đến 40 ký tự.")]
+    [Display(Name = "Mã giảm giá (Code)")]
+    public string Code { get; set; } = string.Empty;
+
+    [StringLength(200, ErrorMessage = "Mô tả tối đa 200 ký tự.")]
+    [Display(Name = "Mô tả hiển thị")]
+    public string? Description { get; set; }
+
+    [Display(Name = "Loại giảm giá")]
+    public bool IsPercentage { get; set; }
+
+    [Required(ErrorMessage = "Vui lòng nhập mức giảm.")]
+    [Range(typeof(decimal), "1", "100000000", ErrorMessage = "Mức giảm phải lớn hơn 0.")]
+    [Display(Name = "Giá trị giảm")]
+    public decimal DiscountValue { get; set; }
+
+    [Range(typeof(decimal), "0", "100000000", ErrorMessage = "Mức giảm tối đa không hợp lệ.")]
+    [Display(Name = "Giảm tối đa (VNĐ)")]
+    public decimal? MaxDiscountAmount { get; set; }
+
+    [Range(typeof(decimal), "0", "1000000000", ErrorMessage = "Đơn tối thiểu không hợp lệ.")]
+    [Display(Name = "Đơn hàng tối thiểu (VNĐ)")]
+    public decimal MinOrderAmount { get; set; }
+
+    [Range(1, 1000000, ErrorMessage = "Giới hạn lượt dùng phải từ 1 trở lên.")]
+    [Display(Name = "Giới hạn lượt dùng")]
+    public int? UsageLimit { get; set; }
+
+    [DataType(DataType.Date)]
+    [Display(Name = "Ngày hết hạn")]
+    public DateTime? ExpiresAt { get; set; }
+
+    [Display(Name = "Đang kích hoạt")]
+    public bool IsActive { get; set; } = true;
+}

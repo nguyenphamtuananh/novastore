@@ -49,12 +49,12 @@ flowchart TB
   - `PaymentMethod`: `Cod`, `VnPay`, `PayPal`, `Stripe`.
   - `PaymentStatus`: `Unpaid`, `Paid`, `Failed`, `Refunded`.
   - `EmailChannel`: `MailChimp`, `Smtp`, `Brevo`.
-- **`Entities/`**: 8 thực thể chính (`Category`, `Supplier`, `Product`, `AppUser`, `Order`, `OrderItem`, `NewsletterSubscriber`, `EmailCampaign`). Trong đó `Product.FinalPrice` là thuộc tính tính toán động theo `Price` và `DiscountPercent` (giới hạn `0–90%`).
+- **`Entities/`**: 9 thực thể chính (`Category`, `Supplier`, `Product`, `AppUser`, `Order`, `OrderItem`, `Coupon`, `NewsletterSubscriber`, `EmailCampaign`). Trong đó `Product.FinalPrice` là thuộc tính tính toán động theo `Price` và `DiscountPercent` (giới hạn `0–90%`).
 
 #### 2) `NovaStore.Application` — Tầng hợp đồng & logic ứng dụng
 - **`Interfaces/`**:
   - `CoreServiceInterfaces.cs`: `ICategoryService`, `IProductService`, `IAuthService`.
-  - `BusinessServiceInterfaces.cs`: `IOrderService`, `IVnPayService`, `IPayPalService`, `IStripeService`, `IEmailMarketingService`, `IFileStorageService`, `IAdminDashboardService`.
+  - `BusinessServiceInterfaces.cs`: `IOrderService`, `ICouponService`, `IVnPayService`, `IPayPalService`, `IStripeService`, `IEmailMarketingService`, `IFileStorageService`, `IAdminDashboardService`.
 - **`Options/`**: Strongly-typed configuration bound từ `appsettings.json` / Environment Variables (`DatabaseOptions`, `SiteSettingsOptions`, `VnPayOptions`, `PayPalOptions`, `StripeOptions`, `MailChimpOptions`, `BrevoOptions`, `SmtpOptions`, `LiveChatOptions`).
 - **`DTOs/` & `ViewModels/`**: `CartDtos`, `CommonDtos` (`OperationResult<T>`), `PaymentDtos`, `SeoMetadata`, `CatalogViewModels`, `AccountViewModels`, `CheckoutAndProductFormViewModels`, `AdminAndMarketingViewModels`.
 - **`Validators/DomainValidators.cs`**: Validate dữ liệu đầu vào cho thanh toán (`CheckoutValidator`), sản phẩm (`ProductValidator`), chiến dịch email (`EmailCampaignValidator`).
@@ -80,7 +80,7 @@ flowchart TB
 - **`Program.cs`**: Khởi tạo cấu hình `PORT`, logging có cấu trúc (JSON trên Production), tự khởi tạo schema/seed DB, middleware pipeline, routing.
 - **`Middleware/GlobalExceptionMiddleware.cs`**: Bắt ngoại lệ toàn cục (trả JSON cho API, redirect `/Error/500` cho trang web kèm chặn vòng lặp redirect) và `DatabaseHealthCheck` cho endpoint `/health`.
 - **`Controllers/`** (Storefront): `HomeController`, `ProductsController`, `CartController`, `CheckoutController`, `PaymentController`, `AccountController`, `NewsletterController`, `SeoController`.
-- **`Areas/Admin/`** (Khu vực quản trị, yêu cầu `[Authorize(Roles = "Admin")]`): `DashboardController`, `ProductsController`, `OrdersController`, `MarketingController`.
+- **`Areas/Admin/`** (Khu vực quản trị, yêu cầu `[Authorize(Roles = "Admin")]`): `DashboardController`, `ProductsController`, `OrdersController`, `CouponsController`, `MarketingController`.
 - **`Services/SessionCartService.cs`**: Lưu giỏ hàng theo phiên người dùng bằng ASP.NET Core Session.
 - **`ViewComponents/SharedViewComponents.cs`**: `CartBadge` (số lượng giỏ hàng trên navbar), `CategoryNav` (thanh danh mục).
 - **`Helpers/WebRequestHelper.cs`**: Dựng `BaseUrl`, `SeoMetadata` (Open Graph, Canonical, JSON-LD) và lấy IP client thực sau reverse proxy (`X-Forwarded-For`).
@@ -296,5 +296,5 @@ flowchart LR
 
 - **Lưu trữ bền vững:** Toàn bộ dữ liệu nghiệp vụ (tài khoản, sản phẩm, đơn hàng, tồn kho, subscriber, lịch sử chiến dịch) nằm trên **Supabase PostgreSQL**, được bảo toàn qua mọi lần redeploy hoặc khởi động lại container trên Render.
 - **Lưu ý ổ đĩa tạm (ephemeral):** Các file ảnh sản phẩm/avatar mới được Admin/khách hàng **upload trực tiếp** vào `/app/wwwroot/uploads` vẫn nằm trên filesystem tạm của container Render Free; nếu cần lưu vĩnh viễn ảnh upload, có thể mở rộng `IFileStorageService` sang Supabase Storage hoặc Cloudinary mà không phải thay đổi logic ở các tầng trên.
-- **Giảm giá theo đơn hàng (`OrderDiscountHelper`):** Hỗ trợ 4 mã voucher (`WELCOME100K`, `NOVA5`, `NOVA200K`, `VIP10`) cùng ưu đãi tự động `AUTO3` (`-3%` tối đa `1.000.000đ` cho đơn từ `20.000.000đ`). Giá trị giảm luôn được tính lại ở phía server trong `OrderService.CreateOrderAsync`, lưu vết `SubtotalAmount` / `DiscountAmount` / `CouponCode` trên bảng `Orders`, và đồng bộ số tiền cuối cùng tới **COD**, **VNPAY**, **PayPal REST v2** và **Stripe Checkout** (tạo one-time coupon qua `/v1/coupons` kèm fallback dòng tổng hợp để luôn khớp chính xác `TotalAmount`).
+- **Giảm giá theo đơn hàng (`Coupon` / `CouponService` / `OrderDiscountHelper`):** Lưu trữ và quản lý trực tiếp trong DB qua **`/Admin/Coupons`** (CRUD, bật/tắt, giới hạn lượt dùng, ngày hết hạn). Seed sẵn 4 mã mặc định (`WELCOME100K`, `NOVA5`, `NOVA200K`, `VIP10`) cùng ưu đãi bậc tự động `AUTO3` (`-3%` tối đa `1.000.000đ` cho đơn từ `20.000.000đ`). Giá trị giảm luôn được tính lại ở phía server trong `OrderService.CreateOrderAsync` (tự tăng `UsedCount` khi tạo đơn và hoàn lại khi hủy/thanh toán lỗi), lưu vết `SubtotalAmount` / `DiscountAmount` / `CouponCode` trên bảng `Orders`, và đồng bộ số tiền cuối cùng tới **COD**, **VNPAY**, **PayPal REST v2** và **Stripe Checkout** (tạo one-time coupon qua `/v1/coupons` kèm fallback dòng tổng hợp để luôn khớp chính xác `TotalAmount`).
 - **Tích hợp Live Chat đa kênh:** Hỗ trợ **Tawk.to** (chat trực tiếp với nhân viên), **Trợ lý tự động NovaBot 24/7** (nút nổi riêng không đè lên Tawk.to, có chip gợi ý & trả lời tự động theo từ khóa tiếng Việt), cùng tùy chọn **Facebook Messenger** / **Zalo** cấu hình linh hoạt qua `LiveChatOptions` trong `_LiveChatPartial.cshtml`.

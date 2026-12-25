@@ -1,3 +1,5 @@
+using NovaStore.Domain.Entities;
+
 namespace NovaStore.Application.Helpers;
 
 public sealed record OrderVoucherRule(
@@ -5,9 +7,13 @@ public sealed record OrderVoucherRule(
     string Title,
     string Description,
     decimal MinOrderAmount,
-    int? PercentOff,
+    decimal? PercentOff,
     decimal? FixedAmountOff,
-    decimal? MaxDiscountAmount);
+    decimal? MaxDiscountAmount,
+    int? UsageLimit = null,
+    int UsedCount = 0,
+    DateTime? ExpiresAt = null,
+    bool IsActive = true);
 
 public sealed record OrderDiscountResult(
     bool IsValid,
@@ -19,6 +25,7 @@ public sealed record OrderDiscountResult(
 
 public static class OrderDiscountHelper
 {
+    public const string AutoTierCode = "AUTO3";
     public const decimal AutoTierMinAmount = 20_000_000m;
     public const int AutoTierPercent = 3;
     public const decimal AutoTierMaxDiscount = 1_000_000m;
@@ -39,7 +46,7 @@ public static class OrderDiscountHelper
             Title: "Giảm 5%",
             Description: "Đơn từ 1 triệu (tối đa 500.000đ)",
             MinOrderAmount: 1_000_000m,
-            PercentOff: 5,
+            PercentOff: 5m,
             FixedAmountOff: null,
             MaxDiscountAmount: 500_000m),
         new(
@@ -55,12 +62,41 @@ public static class OrderDiscountHelper
             Title: "Giảm 10%",
             Description: "Đơn từ 10 triệu (tối đa 1.500.000đ)",
             MinOrderAmount: 10_000_000m,
-            PercentOff: 10,
+            PercentOff: 10m,
             FixedAmountOff: null,
             MaxDiscountAmount: 1_500_000m)
     ];
 
+    public static OrderVoucherRule ToVoucherRule(Coupon c)
+    {
+        var title = c.IsPercentage
+            ? $"Giảm {c.DiscountValue:0.#}%"
+            : $"Giảm {c.DiscountValue:N0}đ";
+        var desc = string.IsNullOrWhiteSpace(c.Description)
+            ? $"Đơn từ {c.MinOrderAmount:N0}đ"
+            : c.Description;
+
+        return new OrderVoucherRule(
+            Code: c.Code,
+            Title: title,
+            Description: desc,
+            MinOrderAmount: c.MinOrderAmount,
+            PercentOff: c.IsPercentage ? c.DiscountValue : null,
+            FixedAmountOff: c.IsPercentage ? null : c.DiscountValue,
+            MaxDiscountAmount: c.IsPercentage ? c.MaxDiscountAmount : null,
+            UsageLimit: c.UsageLimit,
+            UsedCount: c.UsedCount,
+            ExpiresAt: c.ExpiresAt,
+            IsActive: c.IsActive);
+    }
+
     public static OrderDiscountResult ValidateCoupon(decimal subtotal, string? rawCode)
+        => ValidateCoupon(subtotal, rawCode, AvailableVouchers);
+
+    public static OrderDiscountResult ValidateCoupon(
+        decimal subtotal,
+        string? rawCode,
+        IEnumerable<OrderVoucherRule> rules)
     {
         var code = rawCode?.Trim().ToUpperInvariant();
         if (string.IsNullOrWhiteSpace(code))
@@ -73,7 +109,7 @@ public static class OrderDiscountHelper
                 ErrorMessage: "Vui lòng nhập mã giảm giá.");
         }
 
-        var rule = AvailableVouchers.FirstOrDefault(v =>
+        var rule = rules.FirstOrDefault(v =>
             string.Equals(v.Code, code, StringComparison.OrdinalIgnoreCase));
 
         if (rule is null)
@@ -83,7 +119,37 @@ public static class OrderDiscountHelper
                 AppliedCode: null,
                 Description: null,
                 DiscountAmount: 0m,
-                ErrorMessage: $"Mã giảm giá \"{code}\" không hợp lệ hoặc đã hết hạn.");
+                ErrorMessage: $"Mã giảm giá \"{code}\" không hợp lệ hoặc không tồn tại.");
+        }
+
+        if (!rule.IsActive)
+        {
+            return new OrderDiscountResult(
+                IsValid: false,
+                AppliedCode: null,
+                Description: null,
+                DiscountAmount: 0m,
+                ErrorMessage: $"Mã {rule.Code} hiện đang tạm ngưng áp dụng.");
+        }
+
+        if (rule.ExpiresAt.HasValue && rule.ExpiresAt.Value < DateTime.UtcNow)
+        {
+            return new OrderDiscountResult(
+                IsValid: false,
+                AppliedCode: null,
+                Description: null,
+                DiscountAmount: 0m,
+                ErrorMessage: $"Mã {rule.Code} đã hết hạn sử dụng.");
+        }
+
+        if (rule.UsageLimit.HasValue && rule.UsedCount >= rule.UsageLimit.Value)
+        {
+            return new OrderDiscountResult(
+                IsValid: false,
+                AppliedCode: null,
+                Description: null,
+                DiscountAmount: 0m,
+                ErrorMessage: $"Mã {rule.Code} đã hết lượt sử dụng.");
         }
 
         if (subtotal < rule.MinOrderAmount)
@@ -109,7 +175,7 @@ public static class OrderDiscountHelper
         var finalDiscount = Math.Clamp(rawDiscount, 0m, maxAllowed);
 
         var desc = rule.PercentOff.HasValue
-            ? $"Mã {rule.Code} (-{rule.PercentOff.Value}%)"
+            ? $"Mã {rule.Code} (-{rule.PercentOff.Value:0.#}%)"
             : $"Mã {rule.Code} (-{finalDiscount:N0}đ)";
 
         return new OrderDiscountResult(
@@ -121,6 +187,12 @@ public static class OrderDiscountHelper
     }
 
     public static OrderDiscountResult Evaluate(decimal subtotal, string? couponCode)
+        => Evaluate(subtotal, couponCode, AvailableVouchers);
+
+    public static OrderDiscountResult Evaluate(
+        decimal subtotal,
+        string? couponCode,
+        IEnumerable<OrderVoucherRule> rules)
     {
         if (subtotal <= 0m)
         {
@@ -129,7 +201,7 @@ public static class OrderDiscountHelper
 
         if (!string.IsNullOrWhiteSpace(couponCode))
         {
-            var couponResult = ValidateCoupon(subtotal, couponCode);
+            var couponResult = ValidateCoupon(subtotal, couponCode, rules);
             if (couponResult.IsValid)
                 return couponResult;
         }
@@ -146,7 +218,7 @@ public static class OrderDiscountHelper
             {
                 return new OrderDiscountResult(
                     IsValid: true,
-                    AppliedCode: "AUTO3",
+                    AppliedCode: AutoTierCode,
                     Description: "Ưu đãi tự động đơn từ 20 triệu (-3%)",
                     DiscountAmount: finalDiscount,
                     ErrorMessage: null,
