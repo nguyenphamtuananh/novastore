@@ -578,7 +578,9 @@ main {
 }
 
 .ns-float-stack.has-tawk {
-  bottom: 96px;
+  left: 20px;
+  right: auto;
+  bottom: 78px;
 }
 
 .ns-float-btn {
@@ -617,7 +619,9 @@ main {
 }
 
 .ns-demo-chat-box.has-tawk {
-  bottom: 162px;
+  left: 20px;
+  right: auto;
+  bottom: 144px;
 }
 
 .ns-demo-chat-box.open {

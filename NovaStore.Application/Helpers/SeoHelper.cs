@@ -74,6 +74,7 @@ public static partial class SeoHelper
         if (text.Length > MaxDescLength)
         {
             text = TruncateAtWordBoundary(text, MaxDescLength - 1);
+            text = TrimDanglingWords(text);
             text = text.TrimEnd(',', ';', '-', ' ', '.');
             text += ".";
         }
@@ -132,6 +133,28 @@ public static partial class SeoHelper
         var noEmptyParens = EmptyParensRegex().Replace(noHtml, " ");
         var collapsed = MultiWhitespaceRegex().Replace(noEmptyParens, " ").Trim();
         return collapsed;
+    }
+
+    private static readonly HashSet<string> DanglingWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "tại", "của", "và", "với", "cho", "từ", "trong", "đến", "ở", "về",
+        "để", "khi", "như", "hay", "hoặc", "theo", "bằng", "là", "các", "những",
+        "một", "trên", "dưới", "hỗ", "trợ", "bảo", "gồm", "đầy"
+    };
+
+    private static string TrimDanglingWords(string text)
+    {
+        var result = text.TrimEnd(',', ';', '-', ' ', '.');
+        while (result.Contains(' '))
+        {
+            var lastSpace = result.LastIndexOf(' ');
+            var lastWord = result[(lastSpace + 1)..].TrimEnd(',', ';', '-', ' ', '.');
+            if (!DanglingWords.Contains(lastWord) || lastSpace < MinDescLength - 20)
+                break;
+
+            result = result[..lastSpace].TrimEnd(',', ';', '-', ' ', '.');
+        }
+        return result;
     }
 
     private static string TruncateAtWordBoundary(string text, int maxLength)
