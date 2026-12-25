@@ -74,7 +74,7 @@ flowchart TB
   - `AdminDashboardService.cs`: Thống kê doanh thu, đơn hàng chờ xử lý, sản phẩm sắp hết hàng.
   - `VnPayService.cs`, `PayPalService.cs`, `StripeService.cs`: Tích hợp 3 cổng thanh toán trực tuyến.
   - `EmailMarketingService.cs`: Gửi chiến dịch email qua Brevo HTTP API, MailChimp API hoặc Gmail SMTP (`MailKit` IPv4 + nhúng ảnh nội tuyến CID).
-  - `LocalFileStorageService.cs`: Lưu & xóa ảnh upload dưới `wwwroot/uploads/`.
+  - `LocalFileStorageService.cs` & `SupabaseStorageFileStorageService.cs`: Lưu & xóa ảnh upload vĩnh viễn trên **Supabase Storage CDN** khi đã cấu hình (`SupabaseStorage__ProjectUrl` / `SupabaseStorage__ServiceRoleKey`), tự động fallback về `wwwroot/uploads/` khi chạy local.
 
 #### 4) `NovaStore.Web` — Tầng trình diễn (ASP.NET Core MVC)
 - **`Program.cs`**: Khởi tạo cấu hình `PORT`, logging có cấu trúc (JSON trên Production), tự khởi tạo schema/seed DB, middleware pipeline, routing.
@@ -294,7 +294,6 @@ flowchart LR
     Render -- "REST / Redirect" --> Pay
 ```
 
-- **Lưu trữ bền vững:** Toàn bộ dữ liệu nghiệp vụ (tài khoản, sản phẩm, đơn hàng, tồn kho, subscriber, lịch sử chiến dịch) nằm trên **Supabase PostgreSQL**, được bảo toàn qua mọi lần redeploy hoặc khởi động lại container trên Render.
-- **Lưu ý ổ đĩa tạm (ephemeral):** Các file ảnh sản phẩm/avatar mới được Admin/khách hàng **upload trực tiếp** vào `/app/wwwroot/uploads` vẫn nằm trên filesystem tạm của container Render Free; nếu cần lưu vĩnh viễn ảnh upload, có thể mở rộng `IFileStorageService` sang Supabase Storage hoặc Cloudinary mà không phải thay đổi logic ở các tầng trên.
+- **Lưu trữ bền vững:** Toàn bộ dữ liệu nghiệp vụ nằm trên **Supabase PostgreSQL**, và các file ảnh sản phẩm/avatar mới upload được lưu vĩnh viễn trên **Supabase Storage CDN** (`novastore-uploads` public bucket) thông qua `SupabaseStorageFileStorageService` — giữ nguyên khi Render redeploy (tự fallback về `/app/wwwroot/uploads` khi chưa cấu hình ở môi trường local).
 - **Giảm giá theo đơn hàng (`Coupon` / `CouponService` / `OrderDiscountHelper`):** Lưu trữ và quản lý trực tiếp trong DB qua **`/Admin/Coupons`** (CRUD, bật/tắt, giới hạn lượt dùng, ngày hết hạn). Seed sẵn 4 mã mặc định (`WELCOME100K`, `NOVA5`, `NOVA200K`, `VIP10`) cùng ưu đãi bậc tự động `AUTO3` (`-3%` tối đa `1.000.000đ` cho đơn từ `20.000.000đ`). Giá trị giảm luôn được tính lại ở phía server trong `OrderService.CreateOrderAsync` (tự tăng `UsedCount` khi tạo đơn và hoàn lại khi hủy/thanh toán lỗi), lưu vết `SubtotalAmount` / `DiscountAmount` / `CouponCode` trên bảng `Orders`, và đồng bộ số tiền cuối cùng tới **COD**, **VNPAY**, **PayPal REST v2** và **Stripe Checkout** (tạo one-time coupon qua `/v1/coupons` kèm fallback dòng tổng hợp để luôn khớp chính xác `TotalAmount`).
 - **Tích hợp Live Chat đa kênh:** Hỗ trợ **Tawk.to** (chat trực tiếp với nhân viên), **Trợ lý tự động NovaBot 24/7** (nút nổi riêng không đè lên Tawk.to, có chip gợi ý & trả lời tự động theo từ khóa tiếng Việt), cùng tùy chọn **Facebook Messenger** / **Zalo** cấu hình linh hoạt qua `LiveChatOptions` trong `_LiveChatPartial.cshtml`.

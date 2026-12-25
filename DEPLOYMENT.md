@@ -79,6 +79,7 @@ docker compose up --build
 | `Stripe__PublishableKey` / `Stripe__SecretKey` | Tùy chọn | Khóa Stripe Test/Live |
 | `MailChimp__ApiKey` / `MailChimp__ServerPrefix` / `MailChimp__AudienceId` | Tùy chọn | Khóa MailChimp API v3 |
 | `Brevo__ApiKey` / `Brevo__FromEmail` / `Brevo__FromName` | Khuyến nghị (Render Free) | Khóa Brevo HTTP API v3 (`xkeysib-...`) gửi email qua HTTPS 443 |
+| `SupabaseStorage__ProjectUrl` / `SupabaseStorage__ServiceRoleKey` / `SupabaseStorage__Bucket` | Khuyến nghị (Render Free) | Lưu ảnh upload sản phẩm & avatar vĩnh viễn trên Supabase Storage (tự fallback về ổ đĩa local nếu để trống) |
 | `Smtp__Host` / `Smtp__Port` / `Smtp__Username` / `Smtp__Password` / `Smtp__FromEmail` | Tùy chọn | App Password Gmail SMTP (dùng cho Local/VPS; Render Free chặn port 465/587) |
 | `LiveChat__TawkPropertyId` / `LiveChat__TawkWidgetId` | Tùy chọn | Tawk.to Live Chat |
 | `LiveChat__FacebookPageId` | Tùy chọn | Facebook Page ID (số) để hiện nút Messenger |

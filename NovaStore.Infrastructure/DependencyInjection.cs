@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.Configure<MailChimpOptions>(configuration.GetSection(MailChimpOptions.SectionName));
         services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
         services.Configure<BrevoOptions>(configuration.GetSection(BrevoOptions.SectionName));
+        services.Configure<SupabaseStorageOptions>(configuration.GetSection(SupabaseStorageOptions.SectionName));
         services.Configure<LiveChatOptions>(configuration.GetSection(LiveChatOptions.SectionName));
 
         var provider = configuration[$"{DatabaseOptions.SectionName}:Provider"]?.Trim() ?? "SqlServer";
@@ -57,10 +58,15 @@ public static class DependencyInjection
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<ICouponService, CouponService>();
         services.AddScoped<IAdminDashboardService, AdminDashboardService>();
-        services.AddScoped<IFileStorageService, LocalFileStorageService>();
+        services.AddScoped<LocalFileStorageService>();
+        services.AddScoped<IFileStorageService, SupabaseStorageFileStorageService>();
         services.AddScoped<IVnPayService, VnPayService>();
 
         // Typed HttpClient via IHttpClientFactory (NO manual new HttpClient())
+        services.AddHttpClient("SupabaseStorage", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
         services.AddHttpClient<IPayPalService, PayPalService>(client =>
         {
             client.Timeout = TimeSpan.FromSeconds(30);
