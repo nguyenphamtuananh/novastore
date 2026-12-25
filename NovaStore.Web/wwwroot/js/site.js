@@ -105,75 +105,193 @@ document.addEventListener("DOMContentLoaded", () => {
     applyFilter("all");
   }
 
-  // NovaBot automated 24/7 live chat assistant (works alongside Tawk.to / Zalo / Messenger)
+  // NovaBot automated 24/7 live chat assistant (persisted per logged-in account)
   const demoToggle = document.getElementById("demoChatToggle");
   const demoBox = document.getElementById("demoChatBox");
   const demoClose = document.getElementById("demoChatClose");
+  const demoClearBtn = document.getElementById("demoChatClearBtn");
   const demoForm = document.getElementById("demoChatForm");
   const demoMessages = document.getElementById("demoChatMessages");
+  const demoGreeting = document.getElementById("demoChatGreeting");
+  const isChatAuthenticated = demoBox && demoBox.getAttribute("data-is-authenticated") === "true";
+  let chatHistoryLoaded = false;
+  let chatSending = false;
 
-  function getNovaBotReply(rawText) {
-    const t = (rawText || "")
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[đĐ]/g, "d")
-      .toLowerCase();
-
-    if (/giam|voucher|coupon|ma |uu dai|khuyen mai|sale/.test(t)) {
-      return "NovaStore đang có các mã giảm giá đơn hàng: WELCOME100K (-100k đơn từ 500k), NOVA5 (-5% đơn từ 1tr), NOVA200K (-200k đơn từ 3tr), VIP10 (-10% đơn từ 10tr). Ngoài ra đơn từ 20 triệu tự động giảm 3% (AUTO3). Bạn nhập mã ngay tại /gio-hang nhé!";
-    }
-    if (/thanh toan|vnpay|paypal|stripe|cod|the|visa|mastercard/.test(t)) {
-      return "NovaStore hỗ trợ 4 phương thức an toàn: COD (kiểm tra hàng trước khi trả), VNPAY Sandbox (QR/ATM HMAC-SHA512), PayPal REST v2 và Stripe Checkout (Visa/Mastercard). Mã giảm giá đơn hàng được đồng bộ tự động trên cả 4 cổng!";
-    }
-    if (/bao hanh|doi tra|loi|hoan|sua chua/.test(t)) {
-      return "Tất cả sản phẩm cam kết 100% chính hãng, đổi mới miễn phí trong 15 ngày nếu lỗi kỹ thuật nhà sản xuất và bảo hành điện tử theo hãng từ 12–36 tháng.";
-    }
-    if (/giao hang|ship|van chuyen|bao lau/.test(t)) {
-      return "NovaStore miễn phí giao hàng toàn quốc! Nội thành TP.HCM giao nhanh 2–4 giờ, các tỉnh thành khác 2–4 ngày làm việc.";
-    }
-    if (/laptop|macbook|zenbook|xps|vivobook|rog/.test(t)) {
-      return "Mời bạn xem 6 mẫu laptop nổi bật (ASUS Zenbook OLED, MacBook Air M3 15\", Dell XPS 13, ROG Zephyrus G14...) tại mục /danh-muc/laptop nhé!";
-    }
-    if (/man hinh|monitor|4k|oled|240hz/.test(t)) {
-      return "NovaStore có 5 mẫu màn hình 2K/4K chuẩn màu & gaming (LG UltraGear OLED 240Hz, Dell UltraSharp U2723QE, Sony INZONE M9...) tại /danh-muc/man-hinh.";
-    }
-    if (/ban phim|phim co|keychron|chuot|logitech|tai nghe|sony|airpods/.test(t)) {
-      return "Bạn có thể khám phá bàn phím cơ tại /danh-muc/ban-phim-co, chuột gaming/công thái học tại /danh-muc/chuot-gaming và tai nghe ANC tại /danh-muc/tai-nghe.";
-    }
-    if (/lien he|dia chi|hotline|sdt|email|o dau|gio mo cua/.test(t)) {
-      return "Địa chỉ: 227 Nguyễn Văn Cừ, P.4, Q.5, TP.HCM • Hotline: 1900 6868 • Email: contact@novastore.vn • Mở cửa 08:30–21:00 hằng ngày.";
-    }
-    return "Cảm ơn bạn đã nhắn tin! Mình là NovaBot (trả lời tự động). Bạn có thể hỏi về: Mã giảm giá, Thanh toán VNPAY/PayPal, Bảo hành, Giao hàng hoặc Laptop/Màn hình — hoặc nhắn nhân viên trực tiếp qua Tawk.to / trang /lien-he nhé.";
+  function getChatAntiForgeryToken() {
+    if (!demoForm) return "";
+    const tokenInput = demoForm.querySelector("input[name='__RequestVerificationToken']");
+    return tokenInput ? tokenInput.value : "";
   }
 
-  function appendChatBubble(text, isUser) {
+  function formatChatTime(isoString) {
+    if (!isoString) return "";
+    const d = new Date(isoString);
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function appendChatDivider(text) {
+    if (!demoMessages) return;
+    const div = document.createElement("div");
+    div.className = "ns-chat-divider";
+    div.textContent = text;
+    demoMessages.appendChild(div);
+  }
+
+  function appendChatBubble(text, isUser, createdAtIso) {
     if (!demoMessages) return;
     const wrapper = document.createElement("div");
     wrapper.className = isUser ? "text-end mb-2" : "mb-2";
-    const span = document.createElement("span");
-    span.className = isUser
+
+    const bubble = document.createElement("div");
+    bubble.className = isUser
       ? "d-inline-block bg-primary text-white rounded-3 px-3 py-2 small text-start"
       : "d-inline-block bg-white border rounded-3 px-3 py-2 small text-dark shadow-sm text-start";
-    span.textContent = text;
-    wrapper.appendChild(span);
+    bubble.style.maxWidth = "88%";
+    bubble.style.wordBreak = "break-word";
+
+    const textNode = document.createElement("div");
+    textNode.textContent = text;
+    bubble.appendChild(textNode);
+
+    const timeLabel = formatChatTime(createdAtIso);
+    if (timeLabel) {
+      const timeEl = document.createElement("div");
+      timeEl.className = isUser ? "ns-chat-time text-end text-white" : "ns-chat-time text-muted";
+      timeEl.textContent = timeLabel;
+      bubble.appendChild(timeEl);
+    }
+
+    wrapper.appendChild(bubble);
     demoMessages.appendChild(wrapper);
     demoMessages.scrollTop = demoMessages.scrollHeight;
   }
 
-  function sendNovaBotMessage(text) {
+  function setChatInputDisabled(disabled) {
+    if (!demoForm) return;
+    const input = demoForm.querySelector("input[name='message']");
+    const submitBtn = demoForm.querySelector("button[type='submit']");
+    if (input) input.disabled = disabled;
+    if (submitBtn) submitBtn.disabled = disabled;
+  }
+
+  async function loadChatHistory() {
+    if (chatHistoryLoaded || !demoBox || !demoMessages || !isChatAuthenticated) return;
+    chatHistoryLoaded = true;
+
+    try {
+      const res = await fetch("/chat/history", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { "Accept": "application/json" }
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.isAuthenticated && Array.isArray(data.messages) && data.messages.length > 0) {
+        appendChatDivider(`Lịch sử trò chuyện của ${data.username || "tài khoản"}`);
+        data.messages.forEach((m) => {
+          appendChatBubble(m.content || "", !m.isFromBot, m.createdAt);
+        });
+      }
+    } catch {
+      // Non-fatal: keep chat usable even if history fetch temporarily fails
+    }
+  }
+
+  async function sendNovaBotMessage(text) {
     const trimmed = (text || "").trim();
-    if (!trimmed) return;
-    appendChatBubble(trimmed, true);
-    window.setTimeout(() => {
-      appendChatBubble(getNovaBotReply(trimmed), false);
-    }, 220);
+    if (!trimmed || chatSending) return;
+
+    chatSending = true;
+    setChatInputDisabled(true);
+    appendChatBubble(trimmed, true, new Date().toISOString());
+
+    try {
+      const res = await fetch("/chat/send", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "RequestVerificationToken": getChatAntiForgeryToken()
+        },
+        body: JSON.stringify({ message: trimmed })
+      });
+
+      let data = null;
+      try {
+        data = await res.json();
+      } catch {
+        data = null;
+      }
+
+      if (res.ok && data && data.isSuccess && data.botMessage) {
+        appendChatBubble(data.botMessage.content || "", false, data.botMessage.createdAt);
+      } else if (res.status === 429) {
+        appendChatBubble("Bạn đang gửi tin nhắn quá nhanh. Vui lòng chờ vài giây rồi thử lại nhé.", false, new Date().toISOString());
+      } else {
+        appendChatBubble((data && data.message) || "Không thể gửi tin nhắn lúc này. Vui lòng tải lại trang và thử lại.", false, new Date().toISOString());
+      }
+    } catch {
+      appendChatBubble("Lỗi kết nối máy chủ. Vui lòng thử lại sau.", false, new Date().toISOString());
+    } finally {
+      chatSending = false;
+      setChatInputDisabled(false);
+      if (demoForm) {
+        const input = demoForm.querySelector("input[name='message']");
+        if (input && demoBox && demoBox.classList.contains("open")) {
+          input.focus();
+        }
+      }
+    }
+  }
+
+  if (isChatAuthenticated) {
+    loadChatHistory();
   }
 
   if (demoToggle && demoBox) {
-    demoToggle.addEventListener("click", () => demoBox.classList.toggle("open"));
+    demoToggle.addEventListener("click", () => {
+      demoBox.classList.toggle("open");
+      if (demoBox.classList.contains("open") && demoMessages) {
+        demoMessages.scrollTop = demoMessages.scrollHeight;
+      }
+    });
   }
   if (demoClose && demoBox) {
     demoClose.addEventListener("click", () => demoBox.classList.remove("open"));
+  }
+  if (demoClearBtn && demoMessages) {
+    demoClearBtn.addEventListener("click", async () => {
+      if (!window.confirm("Bạn muốn xóa toàn bộ lịch sử chat của tài khoản này?")) return;
+      demoClearBtn.disabled = true;
+      try {
+        const res = await fetch("/chat/clear", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Accept": "application/json",
+            "RequestVerificationToken": getChatAntiForgeryToken()
+          }
+        });
+        const data = await res.json();
+        if (res.ok && data && data.isSuccess) {
+          Array.from(demoMessages.children).forEach((child) => {
+            if (child !== demoGreeting) {
+              child.remove();
+            }
+          });
+          appendChatDivider(data.message || "Đã xóa lịch sử trò chuyện của tài khoản.");
+        } else {
+          appendChatBubble((data && data.message) || "Không thể xóa lịch sử lúc này.", false, new Date().toISOString());
+        }
+      } catch {
+        appendChatBubble("Lỗi kết nối khi xóa lịch sử chat.", false, new Date().toISOString());
+      } finally {
+        demoClearBtn.disabled = false;
+      }
+    });
   }
   document.querySelectorAll("[data-chat-quick]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -186,12 +304,27 @@ document.addEventListener("DOMContentLoaded", () => {
   if (demoForm && demoMessages) {
     demoForm.addEventListener("submit", (e) => {
       e.preventDefault();
-      const input = demoForm.querySelector("input");
+      const input = demoForm.querySelector("input[name='message']");
       if (!input || !input.value.trim()) return;
-      sendNovaBotMessage(input.value);
+      const msg = input.value;
       input.value = "";
+      sendNovaBotMessage(msg);
     });
   }
+
+  // Clear Tawk.to visitor session when logging out of NovaStore account
+  document.querySelectorAll("form[action='/dang-xuat'], form[action*='/Account/Logout']").forEach((logoutForm) => {
+    logoutForm.addEventListener("submit", () => {
+      try {
+        window.localStorage.setItem("ns_tawk_pending_logout", "1");
+      } catch { }
+      if (window.Tawk_API && typeof window.Tawk_API.logout === "function") {
+        try {
+          window.Tawk_API.logout();
+        } catch { }
+      }
+    });
+  });
 
   // Show/hide password toggle for auth forms
   document.querySelectorAll("[data-toggle-password]").forEach((btn) => {

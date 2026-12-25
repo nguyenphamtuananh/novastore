@@ -85,3 +85,10 @@ public interface ICouponService
     Task<OperationResult> ToggleActiveAsync(int id, CancellationToken ct = default);
     Task<OperationResult> DeleteAsync(int id, CancellationToken ct = default);
 }
+
+public interface IChatService
+{
+    Task<List<ChatMessageDto>> GetHistoryAsync(int userId, int take = 60, CancellationToken ct = default);
+    Task<SendChatResponse> SendMessageAsync(int? userId, string message, CancellationToken ct = default);
+    Task<OperationResult> ClearHistoryAsync(int userId, CancellationToken ct = default);
+}

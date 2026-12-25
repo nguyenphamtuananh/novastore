@@ -645,6 +645,24 @@ main {
   color: #ffffff;
 }
 
+.ns-chat-time {
+  font-size: 0.66rem;
+  opacity: 0.72;
+  margin-top: 2px;
+}
+
+.ns-chat-divider {
+  text-align: center;
+  font-size: 0.68rem;
+  color: #64748b;
+  margin: 0.5rem 0;
+  position: relative;
+}
+
+#demoChatClearBtn:hover {
+  color: #ffffff !important;
+}
+
 .ns-admin-sidebar {
   width: 255px;
   min-height: 100vh;

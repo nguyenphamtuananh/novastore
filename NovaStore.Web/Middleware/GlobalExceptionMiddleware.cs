@@ -29,7 +29,8 @@ public class GlobalExceptionMiddleware(
             var acceptsJson = context.Request.Headers.Accept
                 .Any(a => a != null && a.Contains("application/json", StringComparison.OrdinalIgnoreCase)) ||
                 context.Request.Path.StartsWithSegments("/payment/paypal") ||
-                context.Request.Path.StartsWithSegments("/newsletter");
+                context.Request.Path.StartsWithSegments("/newsletter") ||
+                context.Request.Path.StartsWithSegments("/chat");
 
             if (acceptsJson)
             {

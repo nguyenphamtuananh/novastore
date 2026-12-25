@@ -203,3 +203,23 @@ public class CouponConfiguration : IEntityTypeConfiguration<Coupon>
         builder.HasIndex(x => x.Code).IsUnique();
     }
 }
+
+public class ChatMessageConfiguration : IEntityTypeConfiguration<ChatMessage>
+{
+    public void Configure(EntityTypeBuilder<ChatMessage> builder)
+    {
+        builder.ToTable("ChatMessages");
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.IsFromBot).HasDefaultValue(false);
+        builder.Property(x => x.Content).IsRequired().HasMaxLength(2000);
+        builder.Property(x => x.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+        builder.HasIndex(x => new { x.UserId, x.CreatedAt });
+
+        builder.HasOne(x => x.User)
+            .WithMany(u => u.ChatMessages)
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

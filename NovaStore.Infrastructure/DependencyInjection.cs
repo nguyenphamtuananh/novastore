@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<ICouponService, CouponService>();
+        services.AddScoped<IChatService, ChatService>();
         services.AddScoped<IAdminDashboardService, AdminDashboardService>();
         services.AddScoped<LocalFileStorageService>();
         services.AddScoped<IFileStorageService, SupabaseStorageFileStorageService>();

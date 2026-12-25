@@ -1,14 +1,77 @@
+@using System.Security.Claims
+@using System.Text.Json
 @inject Microsoft.Extensions.Options.IOptions<LiveChatOptions> LiveChatAccessor
 @{
     var chat = LiveChatAccessor.Value;
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
+    var currentUserId = isAuthenticated ? (User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "") : "";
+    var currentUsername = isAuthenticated ? (User.Identity?.Name ?? "") : "";
+    var currentDisplayName = isAuthenticated ? (User.FindFirstValue(ClaimTypes.GivenName) ?? currentUsername) : "";
+    var currentEmail = isAuthenticated ? (User.FindFirstValue(ClaimTypes.Email) ?? "") : "";
+    var currentChatIdentity = isAuthenticated && !string.IsNullOrWhiteSpace(currentUserId)
+        ? $"user:{currentUserId}"
+        : "guest";
 }
 
 @if (chat.HasTawkTo)
 {
-    <!-- Tawk.to Live Chat -->
+    <!-- Tawk.to Live Chat (isolated per NovaStore account) -->
     <script type="text/javascript">
         var Tawk_API = Tawk_API || {}, Tawk_LoadStart = new Date();
         (function () {
+            var currentChatId = @Html.Raw(JsonSerializer.Serialize(currentChatIdentity));
+            var currentVisitor = @Html.Raw(isAuthenticated ? JsonSerializer.Serialize(new { name = currentDisplayName, email = currentEmail }) : "null");
+            var uidKey = "ns_tawk_uid";
+            var logoutFlagKey = "ns_tawk_pending_logout";
+            var prevChatId = null;
+            var pendingLogout = false;
+
+            try {
+                prevChatId = window.localStorage.getItem(uidKey);
+                pendingLogout = window.localStorage.getItem(logoutFlagKey) === "1";
+            } catch (e) { }
+
+            if (currentVisitor && currentVisitor.name) {
+                Tawk_API.visitor = {
+                    name: currentVisitor.name,
+                    email: currentVisitor.email || ""
+                };
+            }
+
+            var identityChanged = pendingLogout || (prevChatId !== null && prevChatId !== currentChatId);
+            var prevOnLoad = Tawk_API.onLoad;
+            Tawk_API.onLoad = function () {
+                if (typeof prevOnLoad === "function") {
+                    try { prevOnLoad(); } catch (e) { }
+                }
+                if (identityChanged && typeof Tawk_API.logout === "function") {
+                    try {
+                        Tawk_API.logout(function () {
+                            if (currentVisitor && currentVisitor.name && typeof Tawk_API.setAttributes === "function") {
+                                try {
+                                    Tawk_API.setAttributes({
+                                        name: currentVisitor.name,
+                                        email: currentVisitor.email || ""
+                                    }, function () { });
+                                } catch (e) { }
+                            }
+                        });
+                    } catch (e) { }
+                } else if (currentVisitor && currentVisitor.name && typeof Tawk_API.setAttributes === "function") {
+                    try {
+                        Tawk_API.setAttributes({
+                            name: currentVisitor.name,
+                            email: currentVisitor.email || ""
+                        }, function () { });
+                    } catch (e) { }
+                }
+            };
+
+            try {
+                window.localStorage.setItem(uidKey, currentChatId);
+                window.localStorage.removeItem(logoutFlagKey);
+            } catch (e) { }
+
             var s1 = document.createElement("script"), s0 = document.getElementsByTagName("script")[0];
             s1.async = true;
             s1.src = 'https://embed.tawk.to/@chat.TawkPropertyId/@chat.TawkWidgetId';
@@ -59,18 +122,52 @@
     </button>
 </div>
 
-<div id="demoChatBox" class="ns-demo-chat-box @(chat.HasTawkTo ? "has-tawk" : "")" role="dialog" aria-label="Trợ lý tự động NovaStore">
+<div id="demoChatBox"
+     class="ns-demo-chat-box @(chat.HasTawkTo ? "has-tawk" : "")"
+     role="dialog"
+     aria-label="Trợ lý tự động NovaStore"
+     data-is-authenticated="@(isAuthenticated ? "true" : "false")"
+     data-user-id="@currentUserId"
+     data-username="@currentUsername">
     <div class="px-3 py-2 d-flex justify-content-between align-items-center text-white" style="background: linear-gradient(135deg, #0f172a, #2563eb);">
-        <div>
+        <div class="me-2" style="min-width: 0;">
             <div class="fw-semibold small"><i class="bi bi-robot me-1"></i>Trợ lý tự động NovaBot</div>
-            <div style="font-size: 0.7rem; opacity: 0.85;">Phản hồi tức thì 24/7 &bull; @(chat.HasTawkTo ? "Hoặc chat Tawk.to bên dưới" : "Hỗ trợ khách hàng NovaStore")</div>
+            <div class="text-truncate" style="font-size: 0.7rem; opacity: 0.88;">
+                @if (isAuthenticated)
+                {
+                    <span>Tài khoản: <strong>@currentUsername</strong> &bull; Tự lưu lịch sử</span>
+                }
+                else
+                {
+                    <span>Chế độ khách &bull; Đăng nhập để lưu lịch sử</span>
+                }
+            </div>
         </div>
-        <button type="button" id="demoChatClose" class="btn-close btn-close-white btn-sm" aria-label="Đóng chat"></button>
+        <div class="d-flex align-items-center flex-shrink-0">
+            @if (isAuthenticated)
+            {
+                <button type="button"
+                        id="demoChatClearBtn"
+                        class="btn btn-link text-white-50 p-0 me-2"
+                        title="Xóa lịch sử chat của tài khoản này"
+                        aria-label="Xóa lịch sử chat">
+                    <i class="bi bi-trash3"></i>
+                </button>
+            }
+            <button type="button" id="demoChatClose" class="btn-close btn-close-white btn-sm" aria-label="Đóng chat"></button>
+        </div>
     </div>
-    <div id="demoChatMessages" class="p-3" style="height: 230px; overflow-y: auto; background: #f8fafc;">
-        <div class="mb-2">
+    <div id="demoChatMessages" class="p-3" style="height: 245px; overflow-y: auto; background: #f8fafc;">
+        <div id="demoChatGreeting" class="mb-2">
             <span class="d-inline-block bg-white border rounded-3 px-3 py-2 small text-dark shadow-sm">
-                Xin chào! Mình là <strong>NovaBot</strong> — trợ lý tự động 24/7 của NovaStore. Bạn có thể bấm câu hỏi gợi ý bên dưới hoặc nhắn trực tiếp cho nhân viên qua @(chat.HasTawkTo ? "cửa sổ Tawk.to bên dưới." : "trang Liên hệ.")
+                @if (isAuthenticated)
+                {
+                    <span>Xin chào <strong>@currentDisplayName</strong>! Mình là <strong>NovaBot</strong> — trợ lý tự động 24/7 của NovaStore. Lịch sử chat này được <strong>lưu riêng cho tài khoản @currentUsername</strong>.</span>
+                }
+                else
+                {
+                    <span>Xin chào! Mình là <strong>NovaBot</strong> — trợ lý tự động 24/7 của NovaStore. <a href="/dang-nhap" class="fw-semibold text-primary">Đăng nhập</a> để lưu lịch sử trò chuyện riêng theo tài khoản, hoặc nhắn trực tiếp nhân viên qua @(chat.HasTawkTo ? "Tawk.to bên phải." : "trang Liên hệ.")</span>
+                }
             </span>
         </div>
     </div>
@@ -81,7 +178,8 @@
         <button type="button" class="ns-chat-quick-btn" data-chat-quick="Tư vấn Laptop / Màn hình">Tư vấn sản phẩm</button>
     </div>
     <form id="demoChatForm" class="p-2 bg-white d-flex gap-2">
-        <input type="text" class="form-control form-control-sm" placeholder="Nhập câu hỏi của bạn..." aria-label="Nhập tin nhắn" />
+        @Html.AntiForgeryToken()
+        <input type="text" name="message" maxlength="1000" class="form-control form-control-sm" placeholder="Nhập câu hỏi của bạn..." aria-label="Nhập tin nhắn" autocomplete="off" />
         <button type="submit" class="btn btn-primary btn-sm px-3" aria-label="Gửi tin nhắn"><i class="bi bi-send"></i></button>
     </form>
 </div>

@@ -12,6 +12,7 @@ public class NovaStoreDbContext(DbContextOptions<NovaStoreDbContext> options) : 
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<Coupon> Coupons => Set<Coupon>();
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<NewsletterSubscriber> NewsletterSubscribers => Set<NewsletterSubscriber>();
     public DbSet<EmailCampaign> EmailCampaigns => Set<EmailCampaign>();
 

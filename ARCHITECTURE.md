@@ -96,6 +96,7 @@ erDiagram
     Categories ||--o{ Products : "has"
     Suppliers ||--o{ Products : "supplies"
     AppUsers ||--o{ Orders : "places"
+    AppUsers ||--o{ ChatMessages : "sends"
     Orders ||--o{ OrderItems : "contains"
     Products ||--o{ OrderItems : "referenced_in"
 
@@ -180,6 +181,13 @@ erDiagram
         string StatusNote
         datetime SentAt
     }
+    ChatMessages {
+        int Id PK
+        int UserId FK
+        bool IsFromBot
+        string Content
+        datetime CreatedAt
+    }
 ```
 
 ### Ràng buộc & Quy ước dữ liệu quan trọng
@@ -254,6 +262,10 @@ Trong `EmailMarketingService`, admin chọn trực tiếp 1 trong 3 kênh và h�
 - **Gmail SMTP (`EmailChannel.Smtp`):** Dùng `MailKit` ưu tiên kết nối IPv4 (tự fallback cổng `587` ↔ `465`), tự nhúng ảnh sản phẩm nội tuyến (`cid:`) và báo lỗi rõ ràng nếu timeout do hosting chặn cổng SMTP.
 - **Chống gửi rác địa chỉ demo:** Cả `Brevo` và `SMTP` đều tự lọc bỏ các email mẫu (`@example.com`, `.invalid`, `.test`, `.localhost`).
 - **Trải nghiệm Admin:** 4 mẫu email HTML sẵn có (kèm ảnh sản phẩm thật) và modal xem trước sandbox (`<iframe sandbox="">`).
+
+### 4.4. Live Chat đa kênh & Lưu lịch sử riêng theo từng tài khoản
+- **NovaBot 24/7 (`ChatController` + `ChatService`):** Khi người dùng đã đăng nhập, tin nhắn và phản hồi tự động được lưu trong bảng `ChatMessages` (liên kết `UserId` với `AppUsers`, `ON DELETE CASCADE`) và tải lại qua `GET /chat/history` (kèm header `Cache-Control: no-store`). Người dùng khác hoặc khách vãng lai hoàn toàn không thể xem hoặc xóa lịch sử của nhau; tài khoản có thể tự xóa lịch sử riêng qua `POST /chat/clear`. Câu trả lời về mã giảm giá tự động lấy các mã đang hoạt động từ `ICouponService`.
+- **Tawk.to Live Chat:** Khi đăng nhập, `_LiveChatPartial.cshtml` gán `Tawk_API.visitor` theo thông tin tài khoản hiện tại và theo dõi định danh tài khoản (`ns_tawk_uid`) cùng cờ đăng xuất (`ns_tawk_pending_logout`) để gọi `Tawk_API.logout()` khi đổi tài khoản hoặc đăng xuất, tránh lẫn lịch sử giữa các tài khoản trên cùng trình duyệt.
 
 ---
 
